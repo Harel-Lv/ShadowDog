@@ -25,6 +25,9 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect(game(b).locator('#players .runner-card')).toHaveCount(2, { timeout: 15_000 });
   await expect(game(a).locator('#connection')).toContainText('2/2');
   await expect(game(b).locator('#connection')).toContainText('Peer');
+  await game(a).getByRole('button', { name: 'Shadow Fox' }).click();
+  await expect(game(b).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-fox');
+  await expect(game(a).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-fox');
   await game(b).getByRole('button', { name: 'Shadow Cat' }).click();
   await expect(game(a).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
   await expect(game(b).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-cat');

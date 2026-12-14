@@ -2,6 +2,7 @@ export const skins = [
   { id: 'player', name: 'Shadow Dog' },
   { id: 'player-silver', name: 'Silver Dog' },
   { id: 'player-cat', name: 'Shadow Cat' },
+  { id: 'player-fox', name: 'Shadow Fox' },
 ];
 
 export function validSkin(id) {

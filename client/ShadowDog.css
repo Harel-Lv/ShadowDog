@@ -870,10 +870,11 @@ body {
 
 #skins {
   border: 0;
+  padding: 0;
   display: flex;
   justify-content: center;
   gap: 8px;
-  width: min(100%, 370px);
+  width: min(100%, 480px);
   min-width: 0;
   margin: 12px auto;
 }
@@ -889,7 +890,8 @@ body {
   border: 2px solid #365065;
   border-radius: 10px;
   color: #e8f2fa;
-  font: 600 13px system-ui;
+  font: 600 clamp(11px, 2.9vw, 13px) system-ui;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 #skins canvas { width: 100%; max-width: 100px; height: auto; background: linear-gradient(#98afc0, #e9e1d9); border-radius: 6px; }
