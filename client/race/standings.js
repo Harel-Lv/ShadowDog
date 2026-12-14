@@ -1,3 +1,4 @@
+import { celebrate } from '../victory.js';
 import { skins } from '../skins.js';
 import { PLAYER_CONFIG } from '../player.js';
 import { FIELD } from './game.js';
@@ -21,6 +22,8 @@ export class RaceStandings {
   }
 
   reset() {
+    this.stopCelebration?.();
+    this.stopCelebration = null;
     this.progress.hidden = true;
     this.result.hidden = true;
     this.resultRound = null;
@@ -54,7 +57,11 @@ export class RaceStandings {
       this.resultRound = state.round;
       this.showResult(state, players, localId);
     }
-    if (['countdown', 'racing'].includes(state.phase)) this.resultRound = null;
+    if (this.resultRound !== null && ['countdown', 'racing'].includes(state.phase)) {
+      this.stopCelebration?.();
+      this.stopCelebration = null;
+      this.resultRound = null;
+    }
     this.result.hidden = this.resultRound === null;
     return !this.result.hidden;
   }
@@ -96,6 +103,8 @@ export class RaceStandings {
   showResult(state, players, localId) {
     const winner = state.winners.length === 1 && players.find(({ id }) => id === state.winners[0]);
     this.title.textContent = winner ? (winner.id === localId ? 'You win!' : `${winner.name} wins!`) : 'Draw';
+    this.stopCelebration?.();
+    this.stopCelebration = winner ? celebrate(document.getElementById('victory'), winner.skin) : null;
     if (winner) {
       const runner = `${winner.name} (${skinName(winner)})`;
       this.reason.textContent = state.reason === 'finish' ?

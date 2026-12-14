@@ -26,6 +26,7 @@ test('real SDK boots standalone, completes a game, saves a local best and reload
   await page.clock.runFor(30_000);
   await page.keyboard.up('ArrowRight');
   await expect(page.locator('#restartBtn')).toBeVisible();
+  await expect(page.locator('#solo-victory')).toHaveAttribute('data-skin', 'player-fox');
   await expect(page.locator('#toast')).not.toContainText('not saved');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shadowdog_multigames_scores_v1'))[0].name)).toBe('Harel');
   await page.locator('#restartBtn').click();

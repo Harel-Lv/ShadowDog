@@ -901,3 +901,11 @@ body {
 .race-active #skins { display: none; }
 #preGameScreen { overflow-y: auto; }
 #preGameScreen .menuCard { margin-block: auto; }
+#solo-victory {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + min(8vw, 44px));
+  transform: translateX(-50%);
+  width: min(34vw, 180px, 35vh);
+  pointer-events: none;
+}

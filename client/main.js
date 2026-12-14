@@ -1,3 +1,4 @@
+import { celebrate } from './victory.js';
 import { skinPicker, validSkin } from './skins.js';
 import { RunnerWorld, VIEWPORT, applyDifficulty, DIFFICULTY_SETTINGS } from './runner-world.js';
 import { browserStorage, connectSingleplayer } from './platform.js';
@@ -810,6 +811,11 @@ window.addEventListener('load', async () => {
                 }
                 if (!game.scoreSaveAttempted && game.distance >= game.targetDistance) {
                     game.scoreSaveAttempted = true;
+                    const celebration = document.createElement('canvas');
+                    celebration.setAttribute('aria-hidden', 'true');
+                    celebration.id = 'solo-victory';
+                    canvas.after(celebration);
+                    celebrate(celebration, soloSkin);
                     saveScore(game).then((saved) => {
                         game.scoreSaved = saved;
                         if (!saved) {

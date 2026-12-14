@@ -115,7 +115,9 @@ function animateRunner(fox) {
       ctx.restore();
       return;
     }
-    const sitting = row === 5 || row === 0;
+    // The fox's unused eighth row stores a one-shot tail sweep.
+    const victory = fox && row === 8;
+    const sitting = row === 5 || row === 0 || victory;
     const jumping = row === 1;
     const falling = row === 2;
     const hit = row === 4;
@@ -126,7 +128,10 @@ function animateRunner(fox) {
     const recoil = hit ? Math.sin(Math.PI * frame / 10) : 0;
     if (sitting) {
       const tip = 39 + wave * 4;
-      if (fox) brush(32, 78, 0.92 + wave * 0.07, 1.51);
+      if (victory) {
+        if (frame < 5) brush(32, 78, 0.92 - frame * 0.18, 1.35 - frame * 0.13);
+      }
+      else if (fox) brush(32, 78, 0.92 + wave * 0.07, 1.51);
       else tail(`M41 76 C4 89 34 31 11 ${tip}`, 11, tip, -0.3);
       oval(49, 60 + wave, 18, 26, ink, 0.37);
       oval(40, 73, 16, 14);
@@ -134,7 +139,18 @@ function animateRunner(fox) {
       leg(62, 58, 66, 74, 65, 85, true);
       leg(55, 58, 56, 73, 55, 85, false);
       shape('M29 70 Q38 52 50 70 Q39 58 29 70', rim);
-      head(61, 34 + wave * 1.5, -0.08 + wave * 0.04, row === 0 && frame === 4, false);
+      head(61, 34 + wave * 1.5, -0.08 + wave * 0.04, (row === 0 || victory) && frame === 4, false);
+      if (victory && frame >= 5) {
+        const sweep = Math.min(1, (frame - 5) / 5);
+        ctx.save();
+        ctx.translate(29 + sweep * 58, 74 - 8 * sweep);
+        ctx.rotate(-0.15 * sweep);
+        ctx.scale(0.35 + 0.65 * sweep, 0.91);
+        shape('M-70 -8 Q-54 9 -34 -1 Q-20 -10 0 0 Q-30 25 -61 12 Q-72 6 -70 -8', rim);
+        shape('M-70 -8 Q-54 11 -34 1 Q-20 -8 0 0 Q-30 24 -61 11 Q-72 6 -70 -8');
+        shape('M0 0 Q-9 9 -25 13 L-20 7 L-31 7 L-24 2 L-32 0 Q-18 -8 0 0', accent);
+        ctx.restore();
+      }
       return;
     }
     const y = 58 - rise - recoil * 6;

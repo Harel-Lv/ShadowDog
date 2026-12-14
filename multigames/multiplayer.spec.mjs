@@ -125,6 +125,8 @@ test('survival results show both final distances and stay visible while waiting 
     await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible({ timeout: 40_000 });
     await expect(peer.getByRole('heading', { name: 'Harel wins!' })).toBeVisible();
     for (const frame of [host, peer]) {
+      await expect(frame.locator('#victory')).toBeVisible();
+      await expect(frame.locator('#victory')).toHaveAttribute('data-skin', 'player');
       await expect(frame.locator('#result-reason')).toHaveText('Harel (Shadow Dog) was the last runner alive.');
       await expect(frame.locator('#result-distances dd')).toHaveCount(2);
       await expect(frame.locator('#race-lead')).toHaveText('Final positions');
@@ -140,6 +142,7 @@ test('survival results show both final distances and stay visible while waiting 
     await peer.getByRole('button', { name: 'Play again' }).click();
     await expect(peer.locator('#debug')).toHaveAttribute('data-round', '2');
     await expect(peer.locator('#race-result')).toBeHidden();
+    await expect(peer.locator('#victory')).toBeHidden();
     await expect(peer.locator('#race-progress')).toBeVisible();
   } finally {
     await a.close();

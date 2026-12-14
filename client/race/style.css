@@ -97,3 +97,10 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 @media (max-width: 600px) {
   #progress-runners { grid-template-columns: minmax(0, 42%) 1fr; }
 }
+#race-result { display: flow-root; }
+#race-result[hidden] { display: none; }
+#victory { float: right; width: min(30%, 180px); margin-left: 8px; }
+@media (max-width: 600px) {
+  #victory { width: 108px; }
+  #result-distances { clear: both; }
+}
