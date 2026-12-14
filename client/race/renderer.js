@@ -9,7 +9,11 @@ export class RaceRenderer {
     this.context = canvas.getContext('2d');
     this.visual = new Map();
     this.lastRound = null;
-    this.images = Object.fromEntries(['player', 'layer1', 'layer2', 'layer3', 'layer4', 'layer5', 'enemy_plant', 'enemy_fly', 'enemy_spider', 'fire'].map((id) => [id, document.getElementById(id)]));
+    this.playerSprites = [
+      document.getElementById('player'),
+      document.getElementById('player-silver'),
+    ];
+    this.images = Object.fromEntries(['layer1', 'layer2', 'layer3', 'layer4', 'layer5', 'enemy_plant', 'enemy_fly', 'enemy_spider', 'fire'].map((id) => [id, document.getElementById(id)]));
     canvas.width = FIELD.width;
     canvas.height = FIELD.height * 2;
   }
@@ -59,7 +63,7 @@ export class RaceRenderer {
       const [row, count] = sprites[player.action];
       const frame = Math.floor(player.frameTime / 50) % count;
       ctx.save(); ctx.shadowColor = colors[slot]; ctx.shadowBlur = 12;
-      ctx.drawImage(this.images.player, frame * 100, row * 91.3, 100, 91.3, 100, visual.y, 100, 91.3);
+      ctx.drawImage(this.playerSprites[slot], frame * 100, row * 91.3, 100, 91.3, 100, visual.y, 100, 91.3);
       ctx.restore(); ctx.globalAlpha = 1;
       if (player.action === 'roll') ctx.drawImage(this.images.fire, 83, visual.y + 20, 45, 45);
       ctx.fillStyle = '#07121dcc'; ctx.fillRect(0, 0, FIELD.width, 40);
