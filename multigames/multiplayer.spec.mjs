@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
 const game = (page) => page.frameLocator('iframe');
-const distance = (page, id) => game(page).locator(`[data-player-id="${id}"]`).getAttribute('data-distance').then(Number);
+const points = (page, id) => game(page).locator(`[data-player-id="${id}"]`).getAttribute('data-score').then(Number);
 
 for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: two players, independent inputs, host migration and rejoin`, async ({ browser }) => {
   test.skip(transport === 'webrtc' && process.env.MULTIGAMES_REAL_WEBRTC !== '1', 'Executor cannot enumerate interfaces/gather ICE; enable on a WebRTC-capable machine.');
@@ -59,28 +59,28 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await a.keyboard.press('ArrowRight');
   await game(b).locator('#race').click();
   await b.keyboard.press('ArrowLeft');
-  await expect.poll(() => distance(a, 'runner-a')).toBeGreaterThan(2);
-  await expect.poll(() => distance(a, 'runner-b')).toBeGreaterThan(2);
+  await expect.poll(() => points(a, 'runner-a')).toBeGreaterThan(2);
+  await expect.poll(() => points(a, 'runner-b')).toBeGreaterThan(2);
   await a.keyboard.press('ArrowDown');
-  await expect.poll(async () => (await distance(a, 'runner-b')) - (await distance(a, 'runner-a'))).toBeGreaterThan(2);
-  await expect.poll(async () => Math.abs(await distance(a, 'runner-a') - await distance(b, 'runner-a'))).toBeLessThan(3);
-  await expect(game(a).locator('#race-lead')).toHaveText(/Friend leads by \d+ m/);
-  await expect(game(b).locator('#race-lead')).toHaveText(/You lead by \d+ m/);
+  await expect.poll(async () => (await points(a, 'runner-b')) - (await points(a, 'runner-a'))).toBeGreaterThan(2);
+  await expect.poll(async () => Math.abs(await points(a, 'runner-a') - await points(b, 'runner-a'))).toBeLessThan(3);
+  await expect(game(a).locator('#race-lead')).toHaveText(/Friend leads by \d+ pts/);
+  await expect(game(b).locator('#race-lead')).toHaveText(/You lead by \d+ pts/);
   const markers = await game(a).locator('.progress-marker').evaluateAll((canvases) =>
     canvases.map((canvas) => canvas.toDataURL()));
   expect(new Set(markers).size).toBe(2);
-  await expect(game(a).getByRole('meter', { name: 'Friend', exact: true })).toHaveAttribute('aria-valuemax', '250');
+  await expect(game(a).getByRole('meter', { name: 'Friend', exact: true })).toHaveAttribute('aria-valuemax', '100');
   await a.screenshot({ path: '/tmp/shadowdog-race-preview.png', fullPage: true });
-  const before = await distance(b, 'runner-b');
+  const before = await points(b, 'runner-b');
   const round = await game(b).locator('#debug').getAttribute('data-round');
   await a.close();
   await expect(game(b).locator('#connection')).toContainText('Host', { timeout: 15_000 });
   await expect(game(b).locator('#debug')).toHaveAttribute('data-migrations', '1');
   await expect(game(b).locator('#debug')).toHaveAttribute('data-round', round);
   await expect(game(b).locator('#status')).toContainText('Race paused');
-  const pausedDistance = await distance(b, 'runner-b');
+  const pausedDistance = await points(b, 'runner-b');
   await b.waitForTimeout(300);
-  expect(await distance(b, 'runner-b')).toBe(pausedDistance);
+  expect(await points(b, 'runner-b')).toBe(pausedDistance);
   await expect(game(b).locator('[data-player-id="runner-a"]')).toContainText('Disconnected');
   const returning = await contextA.newPage();
   returning.on('pageerror', (error) => errors.push(error.message));
@@ -89,7 +89,7 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect(game(returning).locator('#connection')).toContainText('Peer');
   await expect(game(returning).locator('#debug')).toHaveAttribute('data-phase', 'racing');
   await expect(game(returning).locator('#debug')).toHaveAttribute('data-round', round);
-  expect(await distance(returning, 'runner-a')).toBeGreaterThan(2);
+  expect(await points(returning, 'runner-a')).toBeGreaterThan(2);
   await expect(game(b).locator('[data-player-id="runner-a"]')).not.toContainText('Disconnected');
   await expect(game(returning).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
   await returning.setViewportSize({ width: 390, height: 844 });
@@ -109,48 +109,44 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await contextA.close(); await contextB.close();
 });
 
-test('survival results show both final distances and stay visible while waiting for a rematch', async ({ browser }) => {
+test('points results, replay delivery and rematch remain synchronized', async ({ browser }) => {
+  test.setTimeout(70000);
   const fixture = await readFile(new URL('./fixtures/sdk-test-transport.js', import.meta.url), 'utf8');
+  const rules = await readFile(new URL('../dist/multigames/race__rules.js', import.meta.url), 'utf8');
   const a = await browser.newPage();
   const b = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
     for (const [page, name] of [[a, 'Harel'], [b, 'Friend']]) {
-      await page.route('**/multigames-sdk.js', (route) => route.fulfill({ contentType: 'text/javascript', body: fixture }));
+      await page.route('**/multigames-sdk.js', route => route.fulfill({contentType:'text/javascript',body:fixture}));
+      // Accelerate this UI test only. Production rules and server replay checks stay at 90 s.
+      await page.route('**/race__rules.js', route => route.fulfill({contentType:'text/javascript',body:rules.replace('ROUND_MS = 90000','ROUND_MS = 12000')}));
+      await page.route('https://shadowdog-global-scores.nearbyknot5.chatgpt.site/**', route => route.fulfill({status:503,contentType:'application/json',body:'{"error":"Offline test"}'}));
       await page.goto(`/shell?room=801249&id=${name}&name=${name}`);
     }
-    const host = game(a);
-    const peer = game(b);
-    await host.locator('#ready').click();
-    await peer.locator('#ready').click();
-    await expect(peer.locator('#debug')).toHaveAttribute('data-phase', 'racing', { timeout: 10_000 });
-    await peer.locator('#race').click();
-    await b.keyboard.press('ArrowLeft');
-    await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible({ timeout: 40_000 });
-    await expect(peer.getByRole('heading', { name: 'Harel wins!' })).toBeVisible();
-    for (const frame of [host, peer]) {
+    const host=game(a),peer=game(b);
+    await host.locator('#ready').click();await peer.locator('#ready').click();
+    await expect(peer.locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:10000});
+    await host.locator('#race').click();await a.keyboard.press('ArrowRight');
+    await expect(host.getByRole('heading',{name:'You win!'})).toBeVisible({timeout:25000});
+    await expect(peer.getByRole('heading',{name:'Harel wins!'})).toBeVisible();
+    for(const frame of [host,peer]){
       await expect(frame.locator('#victory')).toBeVisible();
-      await expect(frame.locator('#victory')).toHaveAttribute('data-skin', 'player');
-      await expect(frame.locator('#result-reason')).toHaveText('Harel (Shadow Dog) was the last runner alive.');
-      await expect(frame.locator('#result-distances dd')).toHaveCount(2);
-      await expect(frame.locator('#race-lead')).toHaveText('Final positions');
-      await expect(frame.locator('.progress-row.eliminated')).toHaveCount(1);
+      await expect(frame.locator('#result-reason')).toHaveText('Harel (Shadow Dog) earned the highest score.');
+      await expect(frame.locator('#result-scores dd')).toHaveCount(2);
+      await expect(frame.locator('#race-lead')).toHaveText('Final scores');
+      await expect(frame.locator('body')).not.toContainText(/\d+ m finish/);
     }
-    const finalDistances = await host.locator('#result-distances dd').allTextContents();
-    expect(await peer.locator('#result-distances dd').allTextContents()).toEqual([...finalDistances].reverse());
-    await a.screenshot({ path: '/tmp/shadowdog-race-results.png', fullPage: true });
-    await host.getByRole('button', { name: 'Play again' }).click();
-    await expect(host.getByRole('button', { name: 'Ready — waiting for opponent' })).toBeDisabled();
-    await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible();
-    await expect(host.locator('#result-distances dd')).toHaveText(finalDistances);
-    await peer.getByRole('button', { name: 'Play again' }).click();
-    await expect(peer.locator('#debug')).toHaveAttribute('data-round', '2');
+    const scores=await host.locator('#result-scores dd').allTextContents();
+    expect(await peer.locator('#result-scores dd').allTextContents()).toEqual([...scores].reverse());
+    await a.screenshot({path:'/tmp/shadowdog-points-results.png',fullPage:true});
+    await host.getByRole('button',{name:'Play again'}).click();
+    await expect(host.getByRole('button',{name:'Ready — waiting for opponent'})).toBeDisabled();
+    await expect(host.locator('#result-scores dd')).toHaveText(scores);
+    await peer.getByRole('button',{name:'Play again'}).click();
+    await expect(peer.locator('#debug')).toHaveAttribute('data-round','2');
     await expect(peer.locator('#race-result')).toBeHidden();
     await expect(peer.locator('#victory')).toBeHidden();
-    await expect(peer.locator('#race-progress')).toBeVisible();
-  } finally {
-    await a.close();
-    await b.close();
-  }
+  } finally {await a.close();await b.close()}
 });
 
 test('multiplayer mobile lobby and touch controls fit the viewport', async ({ browser }) => {
@@ -183,4 +179,39 @@ test('race SDK load failure is visible and leaves a retry control', async ({ pag
   await expect(page.locator('#status')).toContainText('Could not connect');
   await expect(page.locator('#ready')).toBeDisabled();
   await expect(page.locator('#join')).toBeEnabled();
+});
+
+test('both players publish server-verified scores to the same persistent leaderboard', async ({ browser }) => {
+  test.setTimeout(90000);
+  const { leaderboardDatabase } = await import('./fixtures/leaderboard-db.mjs');
+  const { default: api } = await import('../server/ranked/worker.mjs');
+  const db=await leaderboardDatabase();
+  const fixture=await readFile(new URL('./fixtures/sdk-test-transport.js',import.meta.url),'utf8');
+  const a=await browser.newPage(),b=await browser.newPage();
+  try {
+    for (const [page,id] of [[a,'RankedA'],[b,'RankedB']]) {
+      await page.route('**/multigames-sdk.js',route=>route.fulfill({contentType:'text/javascript',body:fixture}));
+      await page.route('https://shadowdog-global-scores.nearbyknot5.chatgpt.site/**',async route=>{
+        const request=route.request();
+        const response=await api.fetch(new Request(request.url(),{
+          method:request.method(),headers:request.headers(),
+          ...(request.postData()?{body:request.postData()}:{}),
+        }),{DB:db});
+        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+      });
+      await page.goto(`/shell?room=801298&id=${id}&name=${id}`);
+    }
+    await game(a).locator('#ready').click();await game(b).locator('#ready').click();
+    await expect(game(a).locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:10000});
+    for (const page of [a,b]) {await game(page).locator('#race').click();await page.keyboard.press('ArrowRight')}
+    for (const page of [a,b]) await expect(game(page).locator('#ranking-status')).toContainText('Verified score saved:',{timeout:50000});
+    await game(a).locator('#scores-refresh').click();
+    await expect(game(a).locator('#global-scores li')).toHaveCount(2);
+    await expect(game(a).locator('#global-scores')).toContainText('RankedA');
+    await expect(game(a).locator('#global-scores')).toContainText('RankedB');
+    expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM runs').get().n).toBe(2);
+    await a.reload();
+    await expect(game(a).locator('#global-scores li')).toHaveCount(2);
+    await a.screenshot({path:'/tmp/shadowdog-global-scores.png',fullPage:true});
+  } finally {await a.close();await b.close();db.sqlite.close()}
 });

@@ -3,7 +3,7 @@ import { GroundEnemy, ClimbingEnemy, FlyingEnemy } from '../enemies/enemies.js';
 import { Collision } from '../Collision.js';
 
 const enemyTypes = [GroundEnemy, ClimbingEnemy, FlyingEnemy];
-const worldFields = ['speed', 'maxSpeed', 'time', 'difficultyTimer', 'enemyTimer', 'enemyInterval', 'hitFreezeTimer', 'invulnTimer'];
+const worldFields = ['speed', 'maxSpeed', 'time', 'difficultyTimer', 'enemyTimer', 'enemyInterval', 'hitFreezeTimer', 'invulnTimer', 'movementMs', 'score', 'points'];
 const dogFields = ['x', 'y', 'vy', 'speed', 'frameX', 'frameY', 'maxFrame', 'frameTimer', 'stamina'];
 const enemyFields = ['x', 'y', 'speedY', 'frameX', 'frameTimer'];
 const collisionFields = ['x', 'y', 'frameX', 'frameTimer'];
@@ -21,6 +21,10 @@ export function createWorld(seed, slot) {
   });
   applyDifficulty(world, 'hard');
   world.maxtime = null;
+  world.targetDistance = Number.MAX_SAFE_INTEGER;
+  world.competition = true;
+  world.movementMs = 0;
+  world.points = 0;
   world.randomState = () => randomState;
   world.restoreRandomState = (value) => { randomState = value; };
   return world;
@@ -59,8 +63,7 @@ export function restoreWorld(world, runner) {
   world.restoreRandomState(random);
   world.distance = runner.distance;
   world.lives = runner.lives;
-  world.score = runner.score;
-  world.gameOver = runner.lives === 0 || runner.distance >= world.targetDistance;
+  world.gameOver = runner.lives === 0;
 }
 
 const numericRow = (row, length) => Array.isArray(row) && row.length === length &&

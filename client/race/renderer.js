@@ -12,7 +12,7 @@ export class RaceRenderer {
     this.effectTimer = 0;
   }
 
-  draw(world, runner, { round, racing, useLocalEffects, dt }) {
+  draw(world, runner, { round, racing, useLocalEffects, dt, elapsedMs }) {
     const ctx = this.context;
     ctx.clearRect(0, 0, FIELD.width, FIELD.height);
     if (!world) return;
@@ -27,7 +27,8 @@ export class RaceRenderer {
       this.updatePeerEffects(world, runner.action, dt);
     }
     this.previousAction = runner.action;
-    world.draw(ctx, { showEndMessage: false, drawCourse: (context) => this.drawFinish(context, world, runner.distance) });
+    world.roundElapsedMs = elapsedMs;
+    world.draw(ctx, { showEndMessage: false });
   }
 
   updatePeerEffects(world, action, dt) {
@@ -47,15 +48,4 @@ export class RaceRenderer {
     world.particles = world.particles.filter((particle) => !particle.markForDeletion).slice(-world.maxParticles);
   }
 
-  drawFinish(ctx, world, distance) {
-    const x = world.player.width * 0.5 + (FIELD.target - distance) * 60;
-    if (x >= FIELD.width) return;
-    const ground = FIELD.height - world.groundMargin;
-    for (let row = 0; row < 12; row++) {
-      for (let column = 0; column < 2; column++) {
-        ctx.fillStyle = (row + column) % 2 ? '#101010' : '#fff';
-        ctx.fillRect(x - 8 + column * 8, ground - 96 + row * 8, 8, 8);
-      }
-    }
-  }
 }

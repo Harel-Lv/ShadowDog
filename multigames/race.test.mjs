@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RaceGame, FIELD } from '../client/race/game.js';
+import { ROUND_MS, STEP_MS } from '../client/race/rules.js';
+import { RaceGame } from '../client/race/game.js';
 import { RaceSession } from '../client/race/network.js';
 
 const roster = [{ id: 'a', name: 'Harel' }, { id: 'b', name: 'Friend' }];
@@ -24,7 +25,7 @@ test('both runners use the singleplayer Hard world and its movement states', () 
   const game = racingGame();
   const a = game.worlds.get('a');
   const b = game.worlds.get('b');
-  assert.deepEqual([a.width, a.height, a.difficulty, a.targetDistance], [500, 500, 'hard', 250]);
+  assert.deepEqual([a.width, a.height, a.difficulty, a.targetDistance], [500, 500, 'hard', Number.MAX_SAFE_INTEGER]);
   a.speed = b.speed = 4;
   a.addEnemy(); b.addEnemy();
   assert.deepEqual(a.enemies.map((enemy) => [enemy.constructor.name, enemy.y]), b.enemies.map((enemy) => [enemy.constructor.name, enemy.y]));
@@ -48,25 +49,25 @@ test('snapshot resumes byte-identical simulation after host promotion, including
   assert.deepEqual(promoted.snapshot(), original.snapshot());
 });
 
-test('finish line and last survivor end the race, with simultaneous eliminations drawn', () => {
+test('points decide the round at 90 seconds or after both runners fall', () => {
   const game = racingGame();
   game.step({ a: { run: true }, b: { run: true } });
-  game.state.players[0].distance = FIELD.target - 0.01;
+  game.state.players[0].lives = 0;
+  game.state.players[0].score = 250;
+  game.step({b:{run:true}});
+  assert.equal(game.state.phase, 'racing');
+  game.state.elapsedMs = ROUND_MS - STEP_MS;
   game.step();
   assert.deepEqual(game.state.winners, ['a']);
-  assert.equal(game.state.reason, 'finish');
+  assert.equal(game.state.reason, 'points');
   game.newRound();
   assert.equal(game.state.round, 2);
   assert.equal(game.state.players[0].wins, 1);
   game.state.phase = 'racing';
-  game.state.players[1].lives = 0;
+  game.state.players.forEach(player => {player.lives = 0; player.score = 30;});
   game.step();
-  assert.deepEqual(game.state.winners, ['a']);
-  assert.equal(game.state.reason, 'survival');
-  const simultaneous = racingGame();
-  simultaneous.state.players.forEach((player) => { player.lives = 0; });
-  simultaneous.step();
-  assert.deepEqual(simultaneous.state.winners, []);
+  assert.deepEqual(game.state.winners, ['a', 'b']);
+  assert.deepEqual(game.state.players.map(p => p.wins), [1, 0]);
 });
 
 test('rejoin keeps health/progress and a replacement waits until a round boundary', () => {
@@ -76,7 +77,7 @@ test('rejoin keeps health/progress and a replacement waits until a round boundar
   assert.equal(game.state.players[1].distance, 80); assert.equal(game.state.players[1].lives, 2);
   game.setRoster([roster[0], { id: 'c', name: 'New' }]);
   assert.equal(game.state.players.some((player) => player.id === 'c'), false);
-  game.finish(['a'], 'finish'); game.newRound(); game.setRoster([roster[0], { id: 'c', name: 'New' }]);
+  game.finish(['a'], 'points'); game.newRound(); game.setRoster([roster[0], { id: 'c', name: 'New' }]);
   assert.equal(new Set(game.state.players.map((player) => player.slot)).size, 2);
 });
 
@@ -147,7 +148,8 @@ test('reliable readiness and snapshots carry race completion and a clean rematch
   for (let i = 0; i < 40; i++) step();
   assert.equal(hostGame.state.phase, 'racing'); assert.equal(peerGame.state.phase, 'racing');
   now += 100; host.frame(100, { run: true });
-  hostGame.state.players[0].distance = FIELD.target - 0.01;
+  hostGame.worlds.get('a').movementMs = 2000;
+  hostGame.state.elapsedMs = ROUND_MS - STEP_MS;
   step();
   assert.equal(peerGame.state.phase, 'finished'); assert.deepEqual(peerGame.state.winners, ['a']);
   peer.ready();
@@ -169,7 +171,7 @@ test('skin choices are validated, locked on ready and persist through snapshots 
   assert.deepEqual(game.state.players.map((player) => player.skin), ['player-cat', 'player-silver']);
   const other = new RaceGame();
   assert.equal(other.applySnapshot(game.snapshot()), true);
-  other.finish(['a'], 'finish');
+  other.finish(['a'], 'points');
   other.newRound();
   assert.equal(other.state.players[0].skin, 'player-cat');
   const bad = other.snapshot();
@@ -179,14 +181,14 @@ test('skin choices are validated, locked on ready and persist through snapshots 
 
 test('best of three awards only sole wins and resets scores after the series', () => {
   const game = racingGame();
-  game.finish(['a', 'b'], 'finish');
+  game.finish(['a', 'b'], 'points');
   assert.deepEqual(game.state.players.map(p => p.wins), [0, 0]);
   game.newRound();
-  game.finish(['a'], 'survival');
+  game.finish(['a'], 'points');
   game.newRound();
-  game.finish(['b'], 'finish');
+  game.finish(['b'], 'points');
   game.newRound();
-  game.finish(['a'], 'survival');
+  game.finish(['a'], 'points');
   assert.deepEqual(game.state.players.map(p => p.wins), [2, 1]);
   const restored = new RaceGame();
   assert.equal(restored.applySnapshot(game.snapshot()), true);
@@ -218,7 +220,7 @@ test('disconnect pauses simulation, reconnect resumes and timeout cannot award a
 test('a new opponent resets series scores while a returning opponent preserves them', () => {
   for (const dropBeforeRound of [true, false]) {
     const game = racingGame();
-    game.finish(['a'], 'finish');
+    game.finish(['a'], 'points');
     if (dropBeforeRound) game.markLeft('b');
     game.newRound();
     game.setRoster([roster[0]]);

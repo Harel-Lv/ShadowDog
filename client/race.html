@@ -12,7 +12,7 @@
   <header><div><div class="eyebrow">MULTIGAMES · TWO PLAYER RACE</div><h1>Shadow Dog</h1></div><div class="buttons"><button id="help" type="button" aria-controls="race-tutorial">How to play</button><button id="sound">Sound: On</button><a class="solo" href="./solo.html">Play solo</a></div></header>
   <section id="race-tutorial" class="panel" aria-labelledby="tutorial-title">
     <h2 id="tutorial-title">Your first race</h2>
-    <p>Reach the 250 m finish first or be the last runner alive. Win 2 rounds to take the series. Draws award no wins.</p>
+    <p>Earn the most points in 90 seconds. Each second of forward motion earns 10 points and each defeated enemy earns 25. A fallen runner keeps their score while the opponent continues. Win 2 rounds to take the series. Draws award no wins.</p>
     <ul class="keyboard-guide">
       <li><kbd>←</kbd> / <kbd>→</kbd> Move and run</li>
       <li><kbd>↑</kbd> / <kbd>Space</kbd> Jump</li>
@@ -33,11 +33,22 @@
       <h2 id="result-title"></h2>
       <p id="result-reason"></p>
       <p id="series-result" role="status" hidden></p>
-      <dl id="result-distances"></dl>
+      <dl id="result-scores"></dl>
     </section>
     <fieldset id="skins"><legend>Choose your runner</legend></fieldset>
     <button id="ready" disabled>Ready to race</button>
-    <p id="race-rules">Hard difficulty · First to the 250 m finish or last runner alive wins.</p>
+    <p id="race-rules">Hard difficulty · 90 seconds · Most points wins · Round ends early only if both runners fall.</p>
+  </section>
+  <section class="panel leaderboard" aria-labelledby="leaderboard-title">
+    <div class="bar"><h2 id="leaderboard-title">Global high scores</h2>
+      <label for="scores-period">Period</label>
+      <select id="scores-period"><option value="all">All time</option><option value="week">This week (UTC)</option></select>
+      <button id="scores-refresh" type="button">Refresh</button>
+    </div>
+    <p id="leaderboard-status" role="status"></p>
+    <ol id="global-scores"></ol>
+    <p id="ranking-status" role="status">Global ranking uses a player profile saved in this browser.</p>
+    <button id="ranking-retry" type="button" hidden>Retry score save</button>
   </section>
   <section id="race-progress" aria-labelledby="race-lead" hidden>
     <div class="progress-heading"><h2 id="race-lead"></h2><span id="race-finish-label"></span></div>

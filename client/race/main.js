@@ -1,7 +1,8 @@
+import { GlobalLeaderboard } from './leaderboard.js';
 import { skinPicker, skins } from '../skins.js';
 import { GameAudio } from '../audio.js';
 import { browserStorage } from '../platform.js';
-import { FIELD, RaceGame } from './game.js';
+import { RaceGame } from './game.js';
 import { RaceSession } from './network.js';
 import { RaceRenderer } from './renderer.js';
 import { RaceStandings } from './standings.js';
@@ -9,6 +10,7 @@ import { RaceStandings } from './standings.js';
 const element = (id) => document.getElementById(id);
 const game = new RaceGame(0x5ad0d09);
 const standings = new RaceStandings();
+const leaderboard = new GlobalLeaderboard();
 const tutorialKey = 'shadowdog_race_tutorial_v1';
 const tutorial = element('race-tutorial');
 tutorial.hidden = browserStorage.getItem(tutorialKey) === '1';
@@ -107,6 +109,7 @@ async function connect(room) {
   for (const view of views) updateRunnerView(view, null);
   setOpponentExpanded(false);
   standings.reset();
+  leaderboard.reset();
   let sdk;
   try {
     const { createMultiGamesSDK } = await import('../multigames-sdk.js');
@@ -151,7 +154,7 @@ function describeState() {
   if (!state.players.some((player) => player.id === session.localId)) return 'A race is in progress. You can join the next round.';
   if (state.phase === 'waiting') return session.roster.length < 2 ? 'Share this room code with a friend. Waiting for another runner…' : 'Both players: press Ready to race.';
   if (state.phase === 'countdown') return `Race starts in ${Math.ceil(state.countdownMs / 1000)}…`;
-  return `Round ${state.round} · Hard · ${FIELD.target} m finish`;
+  return `Round ${state.round} · Highest score wins · 90 seconds`;
 }
 
 function updateInterface() {
@@ -163,6 +166,7 @@ function updateInterface() {
   const status = describeState();
   if (element('status').textContent !== status) element('status').textContent = status;
   const showingResult = standings.update(state, session.localId);
+  leaderboard.observe(session, state);
   element('series-score').textContent = state.players.map((player) => `${player.name}: ${player.wins}`).join(' · ') || 'First to 2 wins';
   element('race-rules').hidden = showingResult;
   const canRematch = state.phase === 'finished' && session.roster.some(({ id }) => id === session.localId);
@@ -204,18 +208,18 @@ function updateRunnerView(view, player) {
     view.signature = '';
     return;
   }
-  const distance = Math.floor(player.distance);
-  const signature = JSON.stringify([player.id, player.slot, player.skin, player.name, player.ready, player.connected, distance, player.lives, player.wins]);
+  const score = player.score;
+  const signature = JSON.stringify([player.id, player.slot, player.skin, player.name, player.ready, player.connected, score, player.lives, player.wins]);
   if (signature === view.signature) return;
   view.signature = signature;
   card.dataset.playerId = player.id;
   card.dataset.slot = player.slot;
   card.dataset.skin = player.skin;
-  card.dataset.distance = String(distance);
+  card.dataset.score = String(score);
   card.dataset.ready = String(player.ready);
   card.querySelector('strong').textContent = player.name + (isLocal ? ' (YOU)' : ' · Opponent') + ' · ' + skins.find(({ id }) => id === player.skin).name;
   const status = !player.connected ? 'Disconnected' : player.lives === 0 ? 'Eliminated' : player.ready ? 'Ready' : 'Not ready';
-  card.querySelector('span').textContent = `${distance} m · ${player.lives} lives · ${player.wins} wins · ${status}`;
+  card.querySelector('span').textContent = `${score} pts · ${player.lives} lives · ${player.wins} wins · ${status}`;
 }
 
 function frame(now) {
@@ -228,7 +232,7 @@ function frame(now) {
       const runner = players.find(({ id }) => (id === session.localId) === view.isLocal);
       updateRunnerView(view, runner);
       if (runner) view.renderer.draw(game.worlds.get(runner.id), runner, {
-        round, dt, racing: phase === 'racing',
+        round, dt, elapsedMs: game.state.elapsedMs, racing: phase === 'racing',
         useLocalEffects: !session.isHost && !session.waitingForHost,
       });
     }

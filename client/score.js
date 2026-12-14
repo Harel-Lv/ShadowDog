@@ -25,12 +25,12 @@ export class Score {
         context.textAlign = 'left';
         context.font = this.fontSize + 'px ' + this.fontFamily;
 
-        context.fillText(`Score: ${this.game.score}`, this.ui.scoreX, this.ui.scoreY);
-        context.strokeText(`Score: ${this.game.score}`, this.ui.scoreX, this.ui.scoreY);
-        context.fillText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
-        context.strokeText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
+        context.fillText(`Score: ${this.game.competition ? this.game.points : this.game.score}`, this.ui.scoreX, this.ui.scoreY);
+        context.strokeText(`Score: ${this.game.competition ? this.game.points : this.game.score}`, this.ui.scoreX, this.ui.scoreY);
+        if (!this.game.competition) context.fillText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
+        if (!this.game.competition) context.strokeText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
         context.textAlign = 'right';
-        const remainingSeconds = Math.max(0, Math.floor((this.game.maxtime === null ? this.game.time : this.game.maxtime - this.game.time) / 1000));
+        const remainingSeconds = this.game.competition ? Math.max(0, Math.ceil((90000 - this.game.roundElapsedMs) / 1000)) : Math.max(0, Math.floor((this.game.maxtime === null ? this.game.time : this.game.maxtime - this.game.time) / 1000));
         context.fillText(`Time: ${remainingSeconds}`, this.game.width - 20, this.ui.scoreY);
         context.strokeText(`Time: ${remainingSeconds}`, this.game.width - 20, this.ui.scoreY);
         context.textAlign = 'left';

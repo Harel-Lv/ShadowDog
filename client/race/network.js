@@ -34,6 +34,7 @@ export class RaceSession {
     this.sinceInput = 1000;
     this.pendingReady = false;
     this.selectedSkin = null;
+    this.roundReplays = new Map();
     this.sinceSkin = 0;
     this.stop = [];
     this.refreshContext();
@@ -42,6 +43,12 @@ export class RaceSession {
     this.stop.push(sdk.onEvent('RACE_READY', (data, sender) => this.handleReady(sender, data?.round, data?.skin)));
     this.stop.push(sdk.onEvent('RACE_SKIN', (data, sender) => {
       if (this.isHost && data?.round === this.game.state.round) this.game.selectSkin(sender, data.skin);
+    }));
+    this.stop.push(sdk.onEvent('RACE_REPLAY', (data, sender) => {
+      if (sender !== this.hostId || !Number.isInteger(data?.round) ||
+          data.round < this.game.state.round - 1 || data.round > this.game.state.round ||
+          typeof data.playerId !== 'string' || !Array.isArray(data.replay) || data.replay.length > 5400) return;
+      this.storeReplay(data.round, data.playerId, data.replay);
     }));
     this.stop.push(sdk.onLobbyUpdated(() => this.refreshContext()));
     this.stop.push(sdk.onPlayerJoined(() => this.refreshContext()));
@@ -143,6 +150,24 @@ export class RaceSession {
     }
   }
 
+  storeReplay(round, playerId, replay) {
+    this.roundReplays.set(`${round}:${playerId}`, replay);
+    for (const key of this.roundReplays.keys()) {
+      if (Number(key.split(':')[0]) < round - 1) this.roundReplays.delete(key);
+    }
+  }
+
+  broadcastReplay() {
+    const state = this.game.state;
+    if (state.phase !== 'finished') return;
+    for (const player of state.players) {
+      const replay = this.game.replays.get(player.id);
+      if (!replay) continue;
+      this.storeReplay(state.round, player.id, replay);
+      this.sdk.sendEvent('RACE_REPLAY', {round: state.round, playerId: player.id, replay});
+    }
+  }
+
   broadcast(reliable = false) {
     if (this.closed || !this.isHost || this.transportLost) return;
     const packet = { version: 1, type: 'STATE', hostId: this.hostId, sequence: ++this.sequence, state: this.game.snapshot() };
@@ -227,6 +252,7 @@ export class RaceSession {
     if (previousPhase !== this.game.state.phase || this.sinceReliable >= 1000) {
       this.sinceReliable = 0;
       this.broadcast(true);
+      this.broadcastReplay();
     }
   }
 

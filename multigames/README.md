@@ -27,36 +27,34 @@ No development server, test fixture, database or private credentials are shipped
 
 Official guide: https://test-docs.multigames.io/versions/v0.0.2/index.html
 
-## Game rules and controls
+## Game rules, global ranking and controls
 
-- Each player has the singleplayer 500 × 500 game view and the Hard difficulty
-  rules. The black and silver dogs have separate lives, stamina, score and
-  progress. Both courses use the same initial random seed. On wide screens the
-  local player is on the left and the opponent is on the right. On narrow
-  screens the opponent preview can be expanded below the local game.
-- Left and Right start running and move the dog. Up or Space jumps. Enter rolls.
-  Down sits on the ground and dives from the air. Touch buttons provide the same
-  controls.
-- The first runner to 250 m wins, or the last dog alive wins. A simultaneous
-  finish or simultaneous elimination is a draw. The race progress shows both
-  runners and the lead in meters. The result shows the reason and final distances
-  while players get ready for a rematch.
-- The host owns physics, collision detection, scoring and round transitions.
-  Peers send input, receive snapshots and interpolate their display.
-- A player leaving during countdown cancels that start. During a race, disconnected
-  runners stop and retain their position and health; the remaining runner continues.
-- Rejoining with the same SDK player id restores the runner's state. A different
-  player joining mid-race waits until the next round. Disconnection does not heal
-  damage or reset progress.
-- If the SDK promotes a peer, it continues from its latest accepted snapshot,
-  including enemy positions, random generator state, timers, health, stamina and win counts.
-  Host identity and sequence checks reject stale snapshots and forged peer state.
-  Input expires after 300 ms without an update. A rematch preserves win counts.
-- The I key exposes role, host, state age, sequence, round and migration diagnostics.
-- Platform audio mute overrides the player's sound setting. The standalone server
-  login, cash-prize notice and global leaderboard are not part of this race build.
-  Multiplayer wins last for the current room session; no persistent platform score
-  service is assumed. No ads are requested.
+- Multiplayer uses a 90-second Hard competition on two independent 500 × 500 views.
+- Each full second of forward motion earns 10 points. Each defeated enemy earns 25 points.
+  Distance and the finish line are removed from multiplayer. The singleplayer mode retains its existing rules.
+- A fallen player keeps their points while the opponent continues. The round ends at 90 seconds
+  or when both players fall. Highest score wins, and equal scores draw. First to 2 round wins takes
+  the series. A new series resets the scores.
+- The host owns physics and collisions. Input expiry pauses for reconnect, with a 10-second
+  wall-clock grace period, including packet loss while the room roster stays unchanged.
+- Arrow keys move, jump and sit/dive. Space also jumps and Enter rolls. Mobile has touch controls.
+- The shared leaderboard offers all-time and weekly personal bests. Week boundaries use UTC.
+  It uses the separate public leaderboard Worker at
+  https://shadowdog-global-scores.nearbyknot5.chatgpt.site.
+- Each browser stores a server-issued player credential under its SDK player ID. Profiles do not
+  automatically merge across devices or after storage is cleared. The SDK does not supply a
+  server-verifiable account assertion, so displayed names are guest names.
+- The server issues short-lived run tickets and recomputes scores from completed input replays
+  with the shared versioned rules and fixed seed. Duplicate submissions are idempotent.
+  Incomplete, accelerated or invalid replays are rejected. This validates simulation outcomes,
+  and does not establish that inputs were produced by a human or by a verified platform account.
+- Historical input is unavailable after host migration. Such a round is playable but unranked.
+  A surviving player's partial run after an opponent disconnects is also unranked.
+- The leaderboard schema is in leaderboard/drizzle. Build its Worker with
+  `pnpm build:leaderboard`. Game assets use `pnpm build:multigames`.
+  The main game preview stays private. The separate API is public so platform players can use it.
+- Wins are room-local. Global scores persist in the leaderboard database. Standalone solo scores
+  remain browser-local and are separate from this standardized ranked competition.
 
 ## Validation
 

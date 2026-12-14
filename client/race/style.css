@@ -87,12 +87,12 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 #race-result { margin: 6px 0 14px; }
 #result-title { font-size: clamp(24px, 5vw, 36px); overflow-wrap: anywhere; }
 #result-reason { margin-top: 4px; overflow-wrap: anywhere; }
-#result-distances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; max-width: 500px; }
-#result-distances > div { padding: 8px 12px; border-left: 3px solid #52ead2; background: #11202e; border-radius: 5px; overflow-wrap: anywhere; }
-#result-distances > div[data-slot="1"] { border-color: #ffbf6b; }
-#result-distances > div[data-winner="true"] { background: #19343e; }
-#result-distances dt { font-size: 14px; color: #b7c9da; }
-#result-distances dd { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#result-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; max-width: 500px; }
+#result-scores > div { padding: 8px 12px; border-left: 3px solid #52ead2; background: #11202e; border-radius: 5px; overflow-wrap: anywhere; }
+#result-scores > div[data-slot="1"] { border-color: #ffbf6b; }
+#result-scores > div[data-winner="true"] { background: #19343e; }
+#result-scores dt { font-size: 14px; color: #b7c9da; }
+#result-scores dd { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #ready.rematch { min-height: 44px; }
 @media (max-width: 600px) {
   #progress-runners { grid-template-columns: minmax(0, 42%) 1fr; }
@@ -102,7 +102,7 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 #victory { float: right; width: min(30%, 180px); margin-left: 8px; }
 @media (max-width: 600px) {
   #victory { width: 108px; }
-  #result-distances { clear: both; }
+  #result-scores { clear: both; }
 }
 #race-tutorial[hidden], .touch-guide { display: none; }
 #race-tutorial h2 { margin-bottom: 8px; font-size: 22px; }
@@ -119,3 +119,11 @@ kbd { border: 1px solid #6b8296; border-radius: 4px; padding: 2px 5px; font: inh
   .keyboard-guide { grid-template-columns: 1fr; }
   header .buttons { gap: 6px; }
 }
+.leaderboard h2 { font-size: 20px; margin: 0; }
+.leaderboard select { padding: 8px; max-width: 100%; font: inherit; color: #e9f2ff; background: #132b3e; border: 1px solid #3b566b; border-radius: 6px; }
+#global-scores { list-style: none; margin: 10px 0; padding: 0; max-height: 240px; overflow: auto; }
+#global-scores li { display: flex; gap: 16px; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #263949; }
+#global-scores li span { overflow-wrap: anywhere; min-width: 0; }
+#global-scores li strong { white-space: nowrap; color: #ffda72; }
+#ranking-status, #leaderboard-status { font-size: 14px; }
+.race-active .leaderboard { display: none; }
