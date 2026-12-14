@@ -1,5 +1,5 @@
 import { readdir, readFile, writeFile, mkdir, rm, copyFile, stat } from 'node:fs/promises';
-import { dirname, join, resolve, basename, extname } from 'node:path';
+import { dirname, join, resolve, basename, extname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,15 +24,15 @@ await mkdir(output, { recursive: true });
 const files = await collect(client);
 const names = new Map(files.map((file) => [file, file.replaceAll('/', '__').replaceAll(' ', '_')]));
 if (new Set(names.values()).size !== files.length) throw new Error('Flattened filenames collide');
+names.set('multigames-sdk.js', 'multigames-sdk.js');
 function flattenReferences(text, source = '') {
-  const directory = dirname(source);
-  // Rewrite longest paths first, including URL-encoded spaces in the audio path.
-  for (const [path, name] of [...names].sort((a, b) => b[0].length - a[0].length)) {
-    const relative = directory === '.' ? path : path.startsWith(directory + '/') ? path.slice(directory.length + 1) : null;
-    if (!relative) continue;
-    text = text.replaceAll(relative, name).replaceAll(relative.replaceAll(' ', '%20'), name);
-  }
-  return text;
+  return text.replace(/(["'`])([^"'`\r\n]+)\1/g, (original, quote, value) => {
+    let decoded;
+    try { decoded = decodeURIComponent(value); } catch { return original; }
+    const path = posix.normalize(posix.join(posix.dirname(source), decoded));
+    const name = names.get(path);
+    return name ? quote + './' + name + quote : original;
+  });
 }
 for (const path of files) {
   const destination = join(output, names.get(path));
@@ -41,18 +41,20 @@ for (const path of files) {
   } else await copyFile(join(client, path), destination);
 }
 
-let html = flattenReferences(await readFile(join(client, 'game.html'), 'utf8'));
-const start = html.indexOf('    <script>');
-const end = html.indexOf('    <script type="module"', start);
-if (start < 0 || end < 0) throw new Error('Game config script was not found');
-html = html.slice(0, start) + `    <script>
+for (const [source, entry] of [['race.html', 'index.html'], ['game.html', 'solo.html']]) {
+  let html = flattenReferences(await readFile(join(client, source), 'utf8'), source);
+  const start = html.indexOf('    <script>');
+  const end = html.indexOf('    <script type="module"', start);
+  if (start < 0 || end < 0) throw new Error('Game config script was not found');
+  html = html.slice(0, start) + `    <script>
       window.SHADOWDOG_CONFIG = {
         platform: 'multigames',
         bgmTrackSrc: '${names.get('assets/WhatsApp Ptt 2026-02-14 at 20.46.51.ogg')}'
       };
     </script>
 ` + html.slice(end);
-await writeFile(join(output, 'index.html'), html);
+  await writeFile(join(output, entry), html);
+}
 await copyFile(join(sdkRoot, 'dist', 'index.js'), join(output, 'multigames-sdk.js'));
 await copyFile(join(client, 'assets/tool_image/shadowdogfront.png'), join(output, 'thumbnail.png'));
 

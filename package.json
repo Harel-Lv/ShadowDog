@@ -11,6 +11,7 @@
     "@multigames/sdk": "0.0.2"
   },
   "devDependencies": {
-    "@playwright/test": "1.58.2"
+    "@playwright/test": "1.58.2",
+    "ws": "8.18.3"
   }
 }

@@ -15,6 +15,9 @@ importers:
       '@playwright/test':
         specifier: 1.58.2
         version: 1.58.2
+      ws:
+        specifier: 8.18.3
+        version: 8.18.3
 
 packages:
 
@@ -41,6 +44,18 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  ws@8.18.3:
+    resolution: {integrity: sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
 snapshots:
 
   '@multigames/sdk@0.0.2': {}
@@ -59,3 +74,5 @@ snapshots:
       playwright-core: 1.58.2
     optionalDependencies:
       fsevents: 2.3.2
+
+  ws@8.18.3: {}

@@ -9,7 +9,7 @@ test('real SDK boots standalone, completes a game, saves a local best and reload
   });
   await page.addInitScript(() => { Math.random = () => 0.99; });
   await page.clock.install();
-  await page.goto('/?name=Harel');
+  await page.goto('/solo.html?name=Harel');
   await expect(page.locator('#authStatusTop')).toHaveText('Harel');
   await expect(page.locator('#openLoginButton')).toBeHidden();
   await expect(page.locator('#adminPanelButton')).toBeHidden();
@@ -50,7 +50,7 @@ test('real SDK consumes iframe identity and platform mute without overriding use
           payload: { localPlayer: { id: 'platform-user', name: 'Platform Harel' } }
         }, '*');
       });
-    </script><iframe src="/index.html" width="800" height="800"></iframe>`,
+    </script><iframe src="/solo.html" width="800" height="800"></iframe>`,
   }));
   await page.goto('/shell');
   const game = page.frameLocator('iframe');
@@ -83,7 +83,7 @@ test('blocked browser storage still permits mobile play', async ({ browser }) =>
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
   });
-  await page.goto('/');
+  await page.goto('/solo.html');
   await expect(page.locator('#startButton')).toBeEnabled();
   await page.locator('#startButton').click();
   await page.locator('#confirmStart').click();
@@ -95,7 +95,7 @@ test('blocked browser storage still permits mobile play', async ({ browser }) =>
 
 test('missing SDK leaves a visible failure and prevents starting', async ({ page }) => {
   await page.route('**/multigames-sdk.js', (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/solo.html');
   await expect(page.locator('#authStatusTop')).toContainText('Connection failed');
   await expect(page.locator('#startButton')).toBeDisabled();
 });

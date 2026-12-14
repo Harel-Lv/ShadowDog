@@ -1,0 +1,46 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #e9f2ff; background: #070d15; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 16px 110px; min-height: 100dvh; background: radial-gradient(ellipse at 30% 0, #133543, transparent 65%); }
+main { max-width: 960px; margin: auto; }
+header, .bar, .room-form, .buttons { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+header { justify-content: space-between; margin-bottom: 14px; }
+h1 { font-size: clamp(24px, 5vw, 36px); margin: 0; letter-spacing: -1px; }
+.eyebrow { color: #52ead2; font-size: 12px; letter-spacing: 2px; font-weight: 700; }
+p { line-height: 1.5; color: #b7c9da; }
+.panel { padding: 16px; margin-bottom: 14px; border: 1px solid #2c4151; border-radius: 14px; background: #0d1925e8; }
+button, input, a { font: inherit; }
+button, .solo { padding: 10px 16px; border: 1px solid #3b566b; border-radius: 8px; background: #193144; color: #f2f8ff; cursor: pointer; text-decoration: none; }
+button:hover, .solo:hover { background: #24465f; }
+button:disabled { opacity: .45; cursor: default; }
+#ready { background: #52ead2; color: #08261f; font-weight: 750; }
+input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8px; background: #07111c; color: white; }
+#connection { color: #a9bed3; font-size: 14px; }
+#room { color: #52ead2; font-family: monospace; font-size: 20px; letter-spacing: 3px; }
+#status { margin: 12px 0; font-weight: 650; min-height: 24px; }
+canvas { width: 100%; height: auto; display: block; border: 1px solid #345165; border-radius: 12px; background: #08101b; }
+#players { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; }
+.runner-card { flex: 1; min-width: 200px; border-left: 3px solid #52ead2; padding: 8px 12px; background: #11202e; border-radius: 5px; }
+.runner-card[data-slot="1"] { border-color: #ffbf6b; }
+.runner-card strong, .runner-card span { display: block; }
+.runner-card span { color: #aec3d6; font-size: 13px; margin-top: 4px; }
+#debug { white-space: pre-wrap; font: 12px monospace; padding: 12px; color: #b8d8dc; }
+.touch { display: none; }
+.assets { display: none; }
+.race-active .room-form, .race-active .panel > p:not(#status), .race-active #ready { display: none; }
+.race-active header { margin-bottom: 8px; }
+.race-active .panel { padding: 10px; margin-bottom: 10px; }
+.race-active #status { margin: 6px 0; }
+.race-active canvas { width: min(100%, calc((100dvh - 250px) * 1.6)); margin: auto; }
+@media (pointer: coarse) {
+  .touch { display: flex; position: fixed; z-index: 10; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; right: 12px; justify-content: space-between; pointer-events: none; gap: 8px; }
+  .touch button { width: 65px; height: 65px; border-radius: 50%; padding: 0; font-size: 13px; pointer-events: auto; touch-action: none; user-select: none; background: #102d40ef; }
+  .touch button.pressed { background: #286e73; }
+}
+@media (max-width: 600px) {
+  body { padding: 10px 10px 100px; }
+  .panel { padding: 12px; }
+  header { gap: 8px; }
+  button, .solo { padding: 9px 12px; }
+  .runner-card { min-width: 140px; font-size: 13px; }
+  p { font-size: 13px; }
+}

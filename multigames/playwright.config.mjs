@@ -8,10 +8,10 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     headless: true,
-    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+    launchOptions: { ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--allow-loopback-in-peer-connection', '--disable-features=WebRtcHideLocalIpsWithMdns'] },
   },
   webServer: {
-    command: 'python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/multigames',
+    command: 'node multigames/test-server.mjs',
     cwd: new URL('..', import.meta.url).pathname,
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,

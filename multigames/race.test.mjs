@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RaceGame, FIELD } from '../client/race/game.js';
+import { RaceSession } from '../client/race/network.js';
+
+const roster = [{ id: 'a', name: 'Harel' }, { id: 'b', name: 'Friend' }];
+function racingGame() {
+  const game = new RaceGame(123);
+  game.setRoster(roster); game.ready('a'); game.ready('b'); game.beginIfReady();
+  while (game.state.phase === 'countdown') game.step();
+  return game;
+}
+
+test('requires two ready runners and cancels countdown on departure', () => {
+  const game = new RaceGame(); game.setRoster(roster); game.ready('a');
+  assert.equal(game.beginIfReady(), false);
+  game.ready('b'); assert.equal(game.beginIfReady(), true);
+  game.markLeft('a'); game.step();
+  assert.equal(game.state.phase, 'waiting');
+  assert.equal(game.state.players[1].ready, false);
+});
+
+test('course is identical, but collision history, stamina, progress and lives belong to each runner', () => {
+  const game = racingGame();
+  game.state.players.forEach((player) => { player.distance = 34; });
+  game.obstacles = [{ id: 0, z: 35, kind: 0 }];
+  game.step({ a: { roll: true }, b: {} });
+  assert.equal(game.state.players[0].lives, 5);
+  assert.equal(game.state.players[1].lives, 4);
+  assert.equal(game.state.players[0].score, 1);
+  assert.equal(game.state.players[1].score, 0);
+  assert.ok(game.state.players[0].stamina < game.state.players[1].stamina);
+});
+
+test('snapshot resumes byte-identical simulation after host promotion, including pending hits and obstacle history', () => {
+  const original = racingGame();
+  for (let i = 0; i < 700; i++) original.step({ a: { roll: i % 20 < 10, jump: i % 45 === 0 } });
+  const promoted = new RaceGame();
+  assert.equal(promoted.applySnapshot(original.snapshot()), true);
+  promoted.resumeAsHost();
+  for (let i = 0; i < 180; i++) { original.step({ b: { run: true } }); promoted.step({ b: { run: true } }); }
+  assert.deepEqual(promoted.snapshot(), original.snapshot());
+});
+
+test('first finisher, ties, timeout, rematch and lifetime wins have deterministic outcomes', () => {
+  const game = racingGame();
+  game.state.players.forEach((player) => { player.distance = FIELD.target - 0.1; });
+  game.step(); assert.deepEqual(game.state.winners, ['a', 'b']);
+  game.newRound(); assert.equal(game.state.round, 2); assert.equal(game.state.players[0].wins, 1);
+  assert.equal(game.state.players[0].ready, false); assert.equal(game.state.players[0].distance, 0);
+  game.state.phase = 'racing'; game.state.elapsedMs = FIELD.limitMs - 1;
+  game.state.players[0].distance = 100;
+  game.step(); assert.deepEqual(game.state.winners, ['a']);
+  assert.equal(game.state.players[0].wins, 2);
+});
+
+test('rejoin keeps health/progress and a replacement waits until a round boundary', () => {
+  const game = racingGame();
+  game.state.players[1].distance = 80; game.state.players[1].lives = 2;
+  game.setRoster([roster[0]]); game.setRoster(roster);
+  assert.equal(game.state.players[1].distance, 80); assert.equal(game.state.players[1].lives, 2);
+  game.setRoster([roster[0], { id: 'c', name: 'New' }]);
+  assert.equal(game.state.players.some((player) => player.id === 'c'), false);
+  game.finish(['a'], 'finish'); game.newRound(); game.setRoster([roster[0], { id: 'c', name: 'New' }]);
+  assert.equal(new Set(game.state.players.map((player) => player.slot)).size, 2);
+});
+
+test('malformed or oversized snapshots cannot replace live state', () => {
+  const game = racingGame(); const before = game.snapshot();
+  const broken = game.snapshot(); broken.players[0].y = NaN;
+  assert.equal(game.applySnapshot(broken), false);
+  const duplicate = game.snapshot(); duplicate.players[1].id = 'a';
+  assert.equal(game.applySnapshot(duplicate), false);
+  assert.deepEqual(game.snapshot(), before);
+});
+
+function fakeSdk(host = false) {
+  const handlers = {};
+  const context = { isHost: host, localPlayer: host ? roster[0] : roster[1], players: roster, lobby: { hostId: 'a', players: roster } };
+  const sdk = { context, handlers, sent: [], getContext: () => context, sendPacket: (packet) => sdk.sent.push(packet), sendEvent: () => {}, disconnect: () => {} };
+  for (const method of ['onPacket', 'onEvent', 'onLobbyUpdated', 'onPlayerJoined', 'onPlayerLeft', 'onDisconnected', 'onReconnected']) {
+    sdk[method] = (...args) => { const fn = args.at(-1); handlers[method === 'onEvent' ? args[0] : method] = fn; return () => {}; };
+  }
+  return sdk;
+}
+
+test('peers reject forged host snapshots, duplicate sequences and stale-host frames after promotion', () => {
+  const sdk = fakeSdk(); const game = new RaceGame(); const network = new RaceSession(sdk, game, () => 100);
+  const state = racingGame().snapshot();
+  const packet = { version: 1, type: 'STATE', hostId: 'a', sequence: 10, state };
+  network.acceptState(packet, 'b'); assert.equal(network.receivedState, false);
+  network.acceptState(packet, 'a'); assert.equal(network.receivedState, true);
+  const tick = game.state.tick;
+  network.acceptState({ ...packet, sequence: 9, state: { ...state, tick: tick + 20 } }, 'a');
+  assert.equal(game.state.tick, tick);
+  sdk.context.isHost = true; sdk.context.lobby.hostId = 'b'; sdk.context.players = [roster[1]]; sdk.context.lobby.players = [roster[1]];
+  network.refreshContext();
+  network.acceptState({ ...packet, sequence: 100 }, 'a');
+  assert.equal(game.state.tick, tick); assert.equal(network.migrations, 1);
+});
+
+test('input identity comes from sender, old packets expire and a closed session never sends', () => {
+  let now = 0;
+  const sdk = fakeSdk(true); const game = racingGame(); const network = new RaceSession(sdk, game, () => now);
+  network.receive({ version: 1, type: 'INPUT', round: 1, sequence: 1, playerId: 'a', input: { roll: true } }, 'b');
+  assert.equal(network.inputs.get('b').value.roll, true);
+  assert.equal(network.inputs.has('a'), false);
+  network.receive({ version: 1, type: 'INPUT', round: 1, sequence: 1, input: { roll: false } }, 'b');
+  assert.equal(network.inputs.get('b').value.roll, true);
+  now = 500; network.frame(100, {});
+  assert.equal(game.state.players[1].action, 'run');
+  const count = sdk.sent.length; network.close(); network.frame(100, {}); network.broadcast();
+  assert.equal(sdk.sent.length, count);
+});
+
+test('reliable readiness and snapshots carry race completion and a clean rematch to the peer', () => {
+  const hostSdk = fakeSdk(true); const peerSdk = fakeSdk(false);
+  const hostGame = new RaceGame(8); const peerGame = new RaceGame(8);
+  let now = 0;
+  const host = new RaceSession(hostSdk, hostGame, () => now);
+  const peer = new RaceSession(peerSdk, peerGame, () => now);
+  hostSdk.sendPacket = (packet) => peer.receive(packet, 'a');
+  peerSdk.sendPacket = (packet) => host.receive(packet, 'b');
+  hostSdk.sendEvent = (name, data) => {
+    if (name === 'RACE_STATE') peer.acceptState(data, 'a');
+  };
+  peerSdk.sendEvent = (name, data) => {
+    if (name === 'RACE_READY') host.handleReady('b', data.round);
+  };
+  const step = () => { now += 100; host.frame(100, {}); peer.frame(100, {}); };
+  step(); host.ready(); peer.ready();
+  for (let i = 0; i < 40; i++) step();
+  assert.equal(hostGame.state.phase, 'racing'); assert.equal(peerGame.state.phase, 'racing');
+  hostGame.state.players[0].distance = FIELD.target - 0.01;
+  step();
+  assert.equal(peerGame.state.phase, 'finished'); assert.deepEqual(peerGame.state.winners, ['a']);
+  peer.ready();
+  for (let i = 0; i < 4; i++) step();
+  assert.equal(hostGame.state.round, 2); assert.equal(peerGame.state.round, 2);
+  host.ready();
+  for (let i = 0; i < 40; i++) step();
+  assert.equal(peerGame.state.phase, 'racing'); assert.equal(peerGame.state.players[0].wins, 1);
+  assert.ok(peerGame.state.players.every((player) => player.distance < 20));
+});

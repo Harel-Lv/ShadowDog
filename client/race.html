@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Shadow Dog — Multiplayer Race</title>
+  <link rel="stylesheet" href="race/style.css">
+</head>
+<body>
+<main>
+  <header><div><div class="eyebrow">MULTIGAMES · TWO PLAYER RACE</div><h1>Shadow Dog</h1></div><div class="buttons"><button id="sound">Sound: On</button><a class="solo" href="./solo.html">Play solo</a></div></header>
+  <section class="panel" aria-label="Race lobby">
+    <div class="bar"><span>Room <strong id="room">…</strong></span><button id="copy">Copy room code</button><span id="connection">Connecting…</span></div>
+    <form class="room-form" id="join-form"><label for="room-input">Join another room</label><input id="room-input" name="room" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="123456" required><button id="join" type="submit">Join room</button></form>
+    <p id="status" role="status" aria-live="polite">Connecting to MultiGames…</p>
+    <button id="ready" disabled>Ready to race</button>
+    <p>Both players must be ready. First to 600 m wins; at 60 seconds, distance decides. Same course, separate lives and energy.</p>
+  </section>
+  <canvas id="race" aria-label="Two runner lanes"></canvas>
+  <div id="players" aria-label="Runner standings"></div>
+  <p>Auto-run · ↑ / Space: Jump · Enter: Roll · ↓: Dive · →: Run faster · ←: Brake · I: Connection details</p>
+  <pre id="debug" hidden></pre>
+  <div class="touch" aria-label="Touch controls"><button data-action="brake" aria-label="Brake">Brake</button><button data-action="run" aria-label="Run faster">Run</button><button data-action="dive" aria-label="Dive">Dive</button><button data-action="jump" aria-label="Jump">Jump</button><button data-action="roll" aria-label="Roll">Roll</button></div>
+  <div class="assets"><img id="player" src="assets/tool_image/player (1).png">
+<img id="layer1" src="assets/background_image/layer-1.png">
+<img id="layer2" src="assets/background_image/layer-2.png">
+<img id="layer3" src="assets/background_image/layer-3.png">
+<img id="layer4" src="assets/background_image/layer-4.png">
+<img id="layer5" src="assets/background_image/layer-5.png">
+<img id="enemy_fly" src="assets/tool_image/enemy_fly.png">
+<img id="enemy_spider" src="assets/tool_image/enemy_spider_big.png">
+<img id="enemy_plant" src="assets/tool_image/enemy_plant.png">
+<img id="fire" src="assets/tool_image/fire.png">
+<img id="boom" src="assets/tool_image/boom (1).png">
+<img id="heart1" src="assets/tool_image/heart.png">
+<img id="heart2" src="assets/tool_image/heart.png">
+<img id="heart3" src="assets/tool_image/heart.png">
+<img id="heart4" src="assets/tool_image/heart.png">
+<img id="heart5" src="assets/tool_image/heart.png"></div>
+</main>
+    <script>
+      window.SHADOWDOG_CONFIG = {};
+    </script>
+    <script type="module" src="race/main.js"></script>
+</body></html>

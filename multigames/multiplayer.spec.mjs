@@ -1,0 +1,93 @@
+import { readFile } from 'node:fs/promises';
+import { test, expect } from '@playwright/test';
+
+const game = (page) => page.frameLocator('iframe');
+const distance = (page, id) => game(page).locator(`[data-player-id="${id}"]`).getAttribute('data-distance').then(Number);
+
+for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: two players, independent inputs, host migration and rejoin`, async ({ browser }) => {
+  test.skip(transport === 'webrtc' && process.env.MULTIGAMES_REAL_WEBRTC !== '1', 'Executor cannot enumerate interfaces/gather ICE; enable on a WebRTC-capable machine.');
+  test.setTimeout(90_000);
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  if (transport === 'simulated') {
+    const fixture = await readFile(new URL('./fixtures/sdk-test-transport.js', import.meta.url), 'utf8');
+    for (const context of [contextA, contextB]) await context.route('**/multigames-sdk.js', (route) => route.fulfill({ contentType: 'text/javascript', body: fixture }));
+  }
+  const a = await contextA.newPage();
+  const b = await contextB.newPage();
+  const errors = [];
+  a.on('pageerror', (error) => errors.push(error.message));
+  b.on('pageerror', (error) => errors.push(error.message));
+  await a.goto('/shell?room=801234&id=runner-a&name=Harel');
+  await expect(game(a).locator('#connection')).toContainText('Host');
+  await expect(game(a).locator('#status')).toContainText('Waiting for another runner');
+  await b.goto('/shell?room=801234&id=runner-b&name=Friend');
+  await expect(game(b).locator('#players .runner-card')).toHaveCount(2, { timeout: 15_000 });
+  await expect(game(a).locator('#connection')).toContainText('2/2');
+  await expect(game(b).locator('#connection')).toContainText('Peer');
+  await game(a).locator('#ready').click();
+  await expect(game(b).locator('[data-player-id="runner-a"]')).toHaveAttribute('data-ready', 'true');
+  await game(b).locator('#ready').click();
+  await expect(game(a).locator('#debug')).toHaveAttribute('data-phase', 'racing', { timeout: 10_000 });
+  await expect(game(b).locator('#debug')).toHaveAttribute('data-phase', 'racing');
+  await game(a).locator('#race').click();
+  await a.keyboard.down('ArrowRight');
+  await game(b).locator('#race').click();
+  await b.keyboard.down('ArrowLeft');
+  await expect.poll(() => distance(a, 'runner-a')).toBeGreaterThan(20);
+  expect(await distance(a, 'runner-a')).toBeGreaterThan(await distance(a, 'runner-b') + 5);
+  await expect.poll(async () => Math.abs(await distance(a, 'runner-a') - await distance(b, 'runner-a'))).toBeLessThan(3);
+  await a.screenshot({ path: '/tmp/shadowdog-race-preview.png', fullPage: true });
+  await a.keyboard.up('ArrowRight'); await b.keyboard.up('ArrowLeft');
+  const before = await distance(b, 'runner-b');
+  const round = await game(b).locator('#debug').getAttribute('data-round');
+  await a.close();
+  await expect(game(b).locator('#connection')).toContainText('Host', { timeout: 15_000 });
+  await expect(game(b).locator('#debug')).toHaveAttribute('data-migrations', '1');
+  await expect(game(b).locator('#debug')).toHaveAttribute('data-round', round);
+  await expect.poll(() => distance(b, 'runner-b')).toBeGreaterThan(before + 2);
+  await expect(game(b).locator('[data-player-id="runner-a"]')).toContainText('Disconnected');
+  const returning = await contextA.newPage();
+  returning.on('pageerror', (error) => errors.push(error.message));
+  await returning.goto('/shell?room=801234&id=runner-a&name=Harel');
+  await expect(game(returning).locator('#players .runner-card')).toHaveCount(2, { timeout: 15_000 });
+  await expect(game(returning).locator('#connection')).toContainText('Peer');
+  await expect(game(returning).locator('#debug')).toHaveAttribute('data-phase', 'racing');
+  await expect(game(returning).locator('#debug')).toHaveAttribute('data-round', round);
+  expect(await distance(returning, 'runner-a')).toBeGreaterThan(15);
+  await expect(game(b).locator('[data-player-id="runner-a"]')).not.toContainText('Disconnected');
+  expect(errors).toEqual([]);
+  await contextA.close(); await contextB.close();
+});
+
+test('multiplayer mobile lobby and touch controls fit the viewport', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto('/shell?room=801235&id=mobile&name=Mobile');
+  const frame = game(page);
+  await expect(frame.locator('#connection')).toContainText('Host');
+  await expect(frame.getByRole('button', { name: 'Jump', exact: true })).toBeVisible();
+  await frame.getByRole('button', { name: 'Jump', exact: true }).tap();
+  const gameFrame = page.frames().find((entry) => entry !== page.mainFrame());
+  expect(await gameFrame.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await context.close();
+});
+
+test('unmodified SDK completes platform handshake and signaling roster for two players', async ({ browser }) => {
+  const context = await browser.newContext();
+  const a = await context.newPage(); const b = await context.newPage();
+  await a.goto('/shell?room=801236&id=official-a&name=Harel');
+  await expect(game(a).locator('#connection')).toContainText('Host');
+  await b.goto('/shell?room=801236&id=official-b&name=Friend');
+  await expect(game(a).locator('#connection')).toContainText('2/2');
+  await expect(game(b).locator('#connection')).toHaveText('Peer · 2/2 connected');
+  await context.close();
+});
+
+test('race SDK load failure is visible and leaves a retry control', async ({ page }) => {
+  await page.route('**/multigames-sdk.js', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#status')).toContainText('Could not connect');
+  await expect(page.locator('#ready')).toBeDisabled();
+  await expect(page.locator('#join')).toBeEnabled();
+});

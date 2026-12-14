@@ -108,3 +108,10 @@ Steps:
 5. Update client API URL in `client/game.html`:
    - set `window.SHADOWDOG_CONFIG.apiBase` to your API URL (e.g. `https://shadowdog-api.onrender.com`)
 6. Redeploy.
+
+## MultiGames multiplayer build
+
+The two-player race port, flat upload build and retained solo mode are documented
+in [multigames/README.md](multigames/README.md). Run `pnpm install --frozen-lockfile`
+and `pnpm build:multigames` from this root to build `dist/multigames/`.
+Live WebRTC validation remains pending; see the network findings there.
