@@ -104,3 +104,18 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
   #victory { width: 108px; }
   #result-distances { clear: both; }
 }
+#race-tutorial[hidden], .touch-guide { display: none; }
+#race-tutorial h2 { margin-bottom: 8px; font-size: 22px; }
+#race-tutorial p { margin: 10px 0; }
+.keyboard-guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; list-style: none; padding: 0; }
+kbd { border: 1px solid #6b8296; border-radius: 4px; padding: 2px 5px; font: inherit; background: #193144; }
+.series-heading { margin: 12px 0 0; font-size: 14px; color: #ffda72; }
+#series-result { color: #ffda72; font-weight: 700; }
+@media (pointer: coarse) {
+  .keyboard-guide { display: none; }
+  .touch-guide { display: block; }
+}
+@media (max-width: 600px) {
+  .keyboard-guide { grid-template-columns: 1fr; }
+  header .buttons { gap: 6px; }
+}

@@ -1,7 +1,7 @@
 import { celebrate } from '../victory.js';
 import { skins } from '../skins.js';
 import { PLAYER_CONFIG } from '../player.js';
-import { FIELD } from './game.js';
+import { FIELD, seriesWinner } from './game.js';
 
 const playerLabel = (player, localId) => player.name + (player.id === localId ? ' (YOU)' : '');
 const skinName = (player) => skins.find(({ id }) => id === player.skin)?.name;
@@ -102,6 +102,10 @@ export class RaceStandings {
 
   showResult(state, players, localId) {
     const winner = state.winners.length === 1 && players.find(({ id }) => id === state.winners[0]);
+    const champion = seriesWinner(state);
+    document.getElementById('series-result').textContent = champion ?
+      `${champion.name} wins the series! Choose Play again to start a new series.` : 'Series continues · First to 2 wins';
+    document.getElementById('series-result').hidden = false;
     this.title.textContent = winner ? (winner.id === localId ? 'You win!' : `${winner.name} wins!`) : 'Draw';
     this.stopCelebration?.();
     this.stopCelebration = winner ? celebrate(document.getElementById('victory'), winner.skin) : null;

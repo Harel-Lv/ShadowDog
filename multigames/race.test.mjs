@@ -176,3 +176,20 @@ test('skin choices are validated, locked on ready and persist through snapshots 
   bad.players[0].skin = 'invalid';
   assert.equal(game.applySnapshot(bad), false);
 });
+
+test('best of three awards only sole wins and resets scores after the series', () => {
+  const game = racingGame();
+  game.finish(['a', 'b'], 'finish');
+  assert.deepEqual(game.state.players.map(p => p.wins), [0, 0]);
+  game.newRound();
+  game.finish(['a'], 'survival');
+  game.newRound();
+  game.finish(['b'], 'finish');
+  game.newRound();
+  game.finish(['a'], 'survival');
+  assert.deepEqual(game.state.players.map(p => p.wins), [2, 1]);
+  const restored = new RaceGame();
+  assert.equal(restored.applySnapshot(game.snapshot()), true);
+  restored.newRound();
+  assert.deepEqual(restored.state.players.map(p => p.wins), [0, 0]);
+});

@@ -9,6 +9,15 @@ import { RaceStandings } from './standings.js';
 const element = (id) => document.getElementById(id);
 const game = new RaceGame(0x5ad0d09);
 const standings = new RaceStandings();
+const tutorialKey = 'shadowdog_race_tutorial_v1';
+const tutorial = element('race-tutorial');
+tutorial.hidden = browserStorage.getItem(tutorialKey) === '1';
+function dismissTutorial() {
+  tutorial.hidden = true;
+  browserStorage.setItem(tutorialKey, '1');
+}
+element('tutorial-done').addEventListener('click', dismissTutorial);
+element('help').addEventListener('click', () => { tutorial.hidden = !tutorial.hidden; });
 const views = [
   { figure: element('local-view'), renderer: new RaceRenderer(element('race')), isLocal: true },
   { figure: element('opponent-view'), renderer: new RaceRenderer(element('opponent-race')), isLocal: false },
@@ -126,7 +135,7 @@ async function connect(room) {
 element('join-form').addEventListener('submit', (event) => {
   event.preventDefault(); connect(element('room-input').value.trim());
 });
-element('ready').addEventListener('click', () => { audio.ensureStarted(); session?.ready(); element('ready').blur(); });
+element('ready').addEventListener('click', () => { dismissTutorial(); audio.ensureStarted(); session?.ready(); element('ready').blur(); });
 element('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(element('room').textContent); element('copy').textContent = 'Copied'; }
   catch { element('copy').textContent = 'Select the room code to copy'; }
@@ -151,6 +160,7 @@ function updateInterface() {
   const status = describeState();
   if (element('status').textContent !== status) element('status').textContent = status;
   const showingResult = standings.update(state, session.localId);
+  element('series-score').textContent = state.players.map((player) => `${player.name}: ${player.wins}`).join(' · ') || 'First to 2 wins';
   element('race-rules').hidden = showingResult;
   const canRematch = state.phase === 'finished' && session.roster.some(({ id }) => id === session.localId);
   const waiting = session.pendingReady || (local?.ready && state.phase === 'waiting');

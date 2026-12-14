@@ -9,15 +9,30 @@
 </head>
 <body>
 <main>
-  <header><div><div class="eyebrow">MULTIGAMES · TWO PLAYER RACE</div><h1>Shadow Dog</h1></div><div class="buttons"><button id="sound">Sound: On</button><a class="solo" href="./solo.html">Play solo</a></div></header>
+  <header><div><div class="eyebrow">MULTIGAMES · TWO PLAYER RACE</div><h1>Shadow Dog</h1></div><div class="buttons"><button id="help" type="button" aria-controls="race-tutorial">How to play</button><button id="sound">Sound: On</button><a class="solo" href="./solo.html">Play solo</a></div></header>
+  <section id="race-tutorial" class="panel" aria-labelledby="tutorial-title">
+    <h2 id="tutorial-title">Your first race</h2>
+    <p>Reach the 250 m finish first or be the last runner alive. Win 2 rounds to take the series. Draws award no wins.</p>
+    <ul class="keyboard-guide">
+      <li><kbd>←</kbd> / <kbd>→</kbd> Move and run</li>
+      <li><kbd>↑</kbd> / <kbd>Space</kbd> Jump</li>
+      <li><kbd>Enter</kbd> Roll to attack</li>
+      <li><kbd>↓</kbd> Sit on the ground or dive in the air</li>
+    </ul>
+    <p class="touch-guide">Use the bottom buttons. Hold Right to run, tap Jump, hold Roll to attack, and use Sit/Dive on the ground or in the air.</p>
+    <p>Choose your animal, then both players press Ready to race. Watch the hearts and your remaining stamina.</p>
+    <button id="tutorial-done" type="button">Got it</button>
+  </section>
   <section class="panel" aria-label="Race lobby">
     <div class="bar"><span>Room <strong id="room">…</strong></span><button id="copy">Copy room code</button><span id="connection">Connecting…</span></div>
     <form class="room-form" id="join-form"><label for="room-input">Join another room</label><input id="room-input" name="room" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="123456" required><button id="join" type="submit">Join room</button></form>
+    <p class="series-heading">Best of three · <span id="series-score">First to 2 wins</span></p>
     <p id="status" role="status" aria-live="polite">Connecting to MultiGames…</p>
     <section id="race-result" aria-labelledby="result-title" hidden>
       <canvas id="victory" aria-hidden="true" hidden></canvas>
       <h2 id="result-title"></h2>
       <p id="result-reason"></p>
+      <p id="series-result" role="status" hidden></p>
       <dl id="result-distances"></dl>
     </section>
     <fieldset id="skins"><legend>Choose your runner</legend></fieldset>

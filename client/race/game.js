@@ -2,6 +2,9 @@ import { validSkin } from '../skins.js';
 import { VIEWPORT, DIFFICULTY_SETTINGS } from '../runner-world.js';
 import { createWorld, captureWorld, restoreWorld, validWorld } from './world.js';
 
+export const SERIES_WINS = 2;
+export const seriesWinner = (state) => state.players.find((player) => player.wins >= SERIES_WINS);
+
 export const FIELD = { ...VIEWPORT, target: DIFFICULTY_SETTINGS.hard.targetDistance, maxPlayers: 2 };
 const STEP = 1000 / 60;
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -45,6 +48,7 @@ export class RaceGame {
       } else if (this.state.phase === 'waiting') {
         const index = this.state.players.findIndex((entry) => !entry.connected);
         if (index >= 0) {
+          for (const runner of this.state.players) runner.wins = 0;
           const replaced = this.state.players[index];
           this.worlds.delete(replaced.id);
           this.state.players[index] = this.addRunner(player, replaced.slot);
@@ -82,9 +86,10 @@ export class RaceGame {
     const previous = this.state;
     const next = new RaceGame((previous.seed + 1) >>> 0);
     next.state.round = previous.round + 1;
+    const completed = Boolean(seriesWinner(previous));
     next.state.players = previous.players.filter((player) => player.connected).map((player) => {
       const fresh = next.addRunner(player, player.slot);
-      fresh.wins = player.wins;
+      fresh.wins = completed ? 0 : player.wins;
       fresh.skin = player.skin;
       return fresh;
     });
@@ -97,7 +102,10 @@ export class RaceGame {
     this.state.phase = 'finished';
     this.state.winners = ids;
     this.state.reason = reason;
-    for (const player of this.state.players) if (ids.includes(player.id)) player.wins++;
+    if (ids.length === 1) {
+      const winner = this.state.players.find((player) => player.id === ids[0]);
+      if (winner) winner.wins++;
+    }
   }
 
   step(inputs = {}) {
