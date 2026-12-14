@@ -31,7 +31,9 @@ Official guide: https://test-docs.multigames.io/versions/v0.0.2/index.html
 
 - Each player has the singleplayer 500 × 500 game view and the Hard difficulty
   rules. The black and silver dogs have separate lives, stamina, score and
-  progress. Both courses use the same initial random seed.
+  progress. Both courses use the same initial random seed. On wide screens the
+  local player is on the left and the opponent is on the right. On narrow
+  screens the opponent preview can be expanded below the local game.
 - Left and Right start running and move the dog. Up or Space jumps. Enter rolls.
   Down sits on the ground and dives from the air. Touch buttons provide the same
   controls.

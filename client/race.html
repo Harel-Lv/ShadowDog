@@ -17,8 +17,19 @@
     <button id="ready" disabled>Ready to race</button>
     <p>Hard difficulty · First to the 250 m finish or last dog alive wins.</p>
   </section>
-  <canvas id="race" aria-label="Your race course"></canvas>
-  <div id="players" aria-label="Runner standings"></div>
+  <section id="players" class="race-views" aria-label="Race screens">
+    <figure class="race-view" id="local-view" hidden>
+      <figcaption><strong></strong><span></span></figcaption>
+      <canvas id="race" aria-label="Your race course"></canvas>
+    </figure>
+    <figure class="race-view" id="opponent-view" hidden>
+      <figcaption><strong></strong><span></span></figcaption>
+      <div class="opponent-screen">
+        <canvas id="opponent-race" aria-label="Opponent race course"></canvas>
+        <button id="opponent-toggle" type="button" aria-controls="opponent-race" aria-expanded="false">Enlarge opponent view</button>
+      </div>
+    </figure>
+  </section>
   <p>← / →: Run and move · ↑ / Space: Jump · Enter: Roll · ↓: Sit or dive · I: Connection details</p>
   <pre id="debug" hidden></pre>
   <div class="touch" aria-label="Touch controls"><button data-action="brake" aria-label="Move left">Left</button><button data-action="run" aria-label="Move right">Right</button><button data-action="dive" aria-label="Sit or dive">Sit/Dive</button><button data-action="jump" aria-label="Jump">Jump</button><button data-action="roll" aria-label="Roll">Roll</button></div>

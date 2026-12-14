@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #e9f2ff; background: #070d15; }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 16px 16px 110px; min-height: 100dvh; background: radial-gradient(ellipse at 30% 0, #133543, transparent 65%); }
-main { max-width: 960px; margin: auto; }
+main { max-width: 1020px; margin: auto; }
 header, .bar, .room-form, .buttons { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 header { justify-content: space-between; margin-bottom: 14px; }
 h1 { font-size: clamp(24px, 5vw, 36px); margin: 0; letter-spacing: -1px; }
@@ -17,12 +17,27 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 #connection { color: #a9bed3; font-size: 14px; }
 #room { color: #52ead2; font-family: monospace; font-size: 20px; letter-spacing: 3px; }
 #status { margin: 12px 0; font-weight: 650; min-height: 24px; }
-#race { position: static; transform: none; display: block; margin: auto; }
-#players { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; }
-.runner-card { flex: 1; min-width: 200px; border-left: 3px solid #52ead2; padding: 8px 12px; background: #11202e; border-radius: 5px; }
+.race-views { display: grid; grid-template-columns: repeat(2, minmax(0, 500px)); justify-content: center; align-items: start; gap: 16px; margin-bottom: 12px; }
+.race-views:has(#opponent-view[hidden]), .race-views:has(#local-view[hidden]) { grid-template-columns: minmax(0, 500px); }
+.race-view { min-width: 0; }
+.race-view canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; border: 5px solid #000; touch-action: pan-y; }
+.runner-card { border-left: 3px solid #52ead2; padding: 8px 12px; background: #11202e; border-radius: 5px 5px 0 0; overflow-wrap: anywhere; }
 .runner-card[data-slot="1"] { border-color: #ffbf6b; }
 .runner-card strong, .runner-card span { display: block; }
 .runner-card span { color: #aec3d6; font-size: 13px; margin-top: 4px; }
+.opponent-screen { position: relative; }
+#opponent-toggle { display: none; }
+@media (max-width: 760px) {
+  .race-views { grid-template-columns: minmax(0, 500px); gap: 10px; }
+  #opponent-view { width: min(100%, 190px); justify-self: end; }
+  #opponent-view.expanded { width: 100%; }
+  #opponent-toggle {
+    display: flex; align-items: end; justify-content: center; position: absolute; inset: 0;
+    width: 100%; padding: 8px; border: 0; border-radius: 0; font-size: 14px;
+    background: linear-gradient(transparent 82%, #070d15);
+  }
+  #opponent-toggle:focus-visible { outline: 3px solid #52ead2; outline-offset: 2px; }
+}
 #debug { white-space: pre-wrap; font: 12px monospace; padding: 12px; color: #b8d8dc; }
 .touch { display: none; }
 .assets { display: none; }
@@ -33,7 +48,7 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 
 @media (pointer: coarse) {
   .touch { display: flex; position: fixed; z-index: 10; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; right: 12px; justify-content: space-between; pointer-events: none; gap: 8px; }
-  .touch button { width: 65px; height: 65px; border-radius: 50%; padding: 0; font-size: 13px; pointer-events: auto; touch-action: none; user-select: none; background: #102d40ef; }
+  .touch button { width: min(65px, calc((100vw - 56px) / 5)); height: min(65px, calc((100vw - 56px) / 5)); border-radius: 50%; padding: 0; font-size: 13px; pointer-events: auto; touch-action: none; user-select: none; background: #102d40ef; }
   .touch button.pressed { background: #286e73; }
 }
 @media (max-width: 600px) {
@@ -41,6 +56,6 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
   .panel { padding: 12px; }
   header { gap: 8px; }
   button, .solo { padding: 9px 12px; }
-  .runner-card { min-width: 140px; font-size: 13px; }
+  .runner-card { font-size: 14px; }
   p { font-size: 13px; }
 }

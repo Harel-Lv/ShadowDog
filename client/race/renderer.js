@@ -12,23 +12,21 @@ export class RaceRenderer {
     this.effectTimer = 0;
   }
 
-  draw(game, session, dt) {
+  draw(world, runner, { round, racing, useLocalEffects, dt }) {
     const ctx = this.context;
     ctx.clearRect(0, 0, FIELD.width, FIELD.height);
-    const local = game.state.players.find((player) => player.id === session.localId);
-    const world = local && game.worlds.get(local.id);
     if (!world) return;
-    if (this.previousWorld !== world || this.previousRound !== game.state.round) {
+    if (this.previousWorld !== world || this.previousRound !== round) {
       this.previousWorld = world;
-      this.previousRound = game.state.round;
+      this.previousRound = round;
       this.previousAction = null;
       this.effectTimer = 0;
     }
-    if (!session.isHost && !session.waitingForHost && game.state.phase === 'racing' && local.lives > 0) {
-      this.updatePeerEffects(world, local.action, dt);
+    if (useLocalEffects && racing && runner.connected && runner.lives > 0) {
+      this.updatePeerEffects(world, runner.action, dt);
     }
-    this.previousAction = local.action;
-    world.draw(ctx, { showEndMessage: false, drawCourse: (context) => this.drawFinish(context, world, local.distance) });
+    this.previousAction = runner.action;
+    world.draw(ctx, { showEndMessage: false, drawCourse: (context) => this.drawFinish(context, world, runner.distance) });
   }
 
   updatePeerEffects(world, action, dt) {

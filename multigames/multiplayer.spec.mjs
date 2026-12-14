@@ -7,8 +7,8 @@ const distance = (page, id) => game(page).locator(`[data-player-id="${id}"]`).ge
 for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: two players, independent inputs, host migration and rejoin`, async ({ browser }) => {
   test.skip(transport === 'webrtc' && process.env.MULTIGAMES_REAL_WEBRTC !== '1', 'Executor cannot enumerate interfaces/gather ICE; enable on a WebRTC-capable machine.');
   test.setTimeout(90_000);
-  const contextA = await browser.newContext();
-  const contextB = await browser.newContext();
+  const contextA = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  const contextB = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   if (transport === 'simulated') {
     const fixture = await readFile(new URL('./fixtures/sdk-test-transport.js', import.meta.url), 'utf8');
     for (const context of [contextA, contextB]) await context.route('**/multigames-sdk.js', (route) => route.fulfill({ contentType: 'text/javascript', body: fixture }));
@@ -33,6 +33,22 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   const dimensions = (page) => game(page).locator('#race').evaluate((canvas) => [canvas.width, canvas.height]);
   expect(await dimensions(a)).toEqual([500, 500]);
   expect(await dimensions(b)).toEqual([500, 500]);
+  for (const [page, localId, opponentId] of [[a, 'runner-a', 'runner-b'], [b, 'runner-b', 'runner-a']]) {
+    const frame = game(page);
+    await expect(frame.locator('#local-view figcaption')).toHaveAttribute('data-player-id', localId);
+    await expect(frame.locator('#opponent-view figcaption')).toHaveAttribute('data-player-id', opponentId);
+    const localCanvas = frame.locator('#race');
+    const opponent = frame.locator('#opponent-race');
+    await expect(opponent).toBeVisible();
+    const [localBox, opponentBox] = await Promise.all([localCanvas.boundingBox(), opponent.boundingBox()]);
+    expect(localBox.x + localBox.width).toBeLessThan(opponentBox.x);
+    expect(localBox.y).toBe(opponentBox.y);
+    expect(localBox.width).toBe(500);
+    expect(opponentBox.width).toBe(500);
+    const sprites = await frame.locator('#race, #opponent-race').evaluateAll((canvases) =>
+      canvases.map((canvas) => Array.from(canvas.getContext('2d').getImageData(0, 365, 100, 85).data)));
+    expect(sprites[0]).not.toEqual(sprites[1]);
+  }
   await game(a).locator('#race').click();
   await a.keyboard.press('ArrowRight');
   await game(b).locator('#race').click();
@@ -60,6 +76,19 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect(game(returning).locator('#debug')).toHaveAttribute('data-round', round);
   expect(await distance(returning, 'runner-a')).toBeGreaterThan(2);
   await expect(game(b).locator('[data-player-id="runner-a"]')).not.toContainText('Disconnected');
+  await returning.setViewportSize({ width: 390, height: 844 });
+  const narrow = game(returning);
+  const localBox = await narrow.locator('#race').boundingBox();
+  const opponent = narrow.locator('#opponent-race');
+  const compact = await opponent.boundingBox();
+  expect(compact.width).toBeLessThan(localBox.width);
+  expect(compact.y).toBeGreaterThan(localBox.y);
+  const toggle = narrow.getByRole('button', { name: 'Enlarge opponent view' });
+  await toggle.click();
+  await expect(narrow.getByRole('button', { name: 'Shrink opponent view' })).toHaveAttribute('aria-expanded', 'true');
+  expect((await opponent.boundingBox()).width).toBe(localBox.width);
+  await narrow.getByRole('button', { name: 'Shrink opponent view' }).click();
+  expect((await opponent.boundingBox()).width).toBe(compact.width);
   expect(errors).toEqual([]);
   await contextA.close(); await contextB.close();
 });

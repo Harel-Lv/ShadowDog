@@ -6,7 +6,20 @@ import { RaceRenderer } from './renderer.js';
 
 const element = (id) => document.getElementById(id);
 const game = new RaceGame(0x5ad0d09);
-const renderer = new RaceRenderer(element('race'));
+const views = [
+  { figure: element('local-view'), renderer: new RaceRenderer(element('race')), isLocal: true },
+  { figure: element('opponent-view'), renderer: new RaceRenderer(element('opponent-race')), isLocal: false },
+];
+const opponentToggle = element('opponent-toggle');
+function setOpponentExpanded(expanded) {
+  views[1].figure.classList.toggle('expanded', expanded);
+  opponentToggle.setAttribute('aria-expanded', String(expanded));
+  opponentToggle.textContent = expanded ? 'Shrink opponent view' : 'Enlarge opponent view';
+}
+opponentToggle.addEventListener('click', (event) => {
+  setOpponentExpanded(opponentToggle.getAttribute('aria-expanded') !== 'true');
+  if (event.detail > 0) opponentToggle.blur();
+});
 const audio = new GameAudio({ muted: browserStorage.getItem('shadowdog_audio_muted') === '1' });
 const pressed = new Map();
 const keyboard = new Set();
@@ -23,7 +36,6 @@ let lastTime = performance.now();
 let lastRoundAudio = null;
 let lastLocal = null;
 let lastPhase = null;
-let cardSignature = '';
 
 function updateSoundLabel() { element('sound').textContent = audio.muted ? 'Sound: Off' : 'Sound: On'; }
 function unlockAudio() { audio.ensureStarted(); }
@@ -39,7 +51,9 @@ function clearInput() {
   document.querySelectorAll('[data-action]').forEach((button) => button.classList.remove('pressed'));
 }
 window.addEventListener('keydown', (event) => {
-  if (['INPUT', 'TEXTAREA', 'BUTTON'].includes(event.target?.tagName) || event.target?.isContentEditable) return;
+  const tag = event.target?.tagName;
+  if (['INPUT', 'TEXTAREA'].includes(tag) || event.target?.isContentEditable) return;
+  if (tag === 'BUTTON' && ['Enter', 'Space'].includes(event.code)) return;
   if (event.code === 'KeyI' && !event.repeat) element('debug').hidden = !element('debug').hidden;
   if (keyActions[event.code]) { event.preventDefault(); keyboard.add(event.code); keepTap(keyActions[event.code]); }
 });
@@ -73,6 +87,8 @@ async function connect(room) {
   element('join').disabled = true; element('ready').disabled = true;
   element('status').textContent = 'Connecting to MultiGames…';
   session?.close(); session = null; stopAudio?.(); clearInput(); audio.stopBgm();
+  for (const view of views) updateRunnerView(view, null);
+  setOpponentExpanded(false);
   let sdk;
   try {
     const { createMultiGamesSDK } = await import('../multigames-sdk.js');
@@ -83,7 +99,7 @@ async function connect(room) {
     if (context.players.length > 2 || !context.lobby) throw new Error('A two-player MultiGames room is required.');
     game.applySnapshot(new RaceGame(0x5ad0d09).snapshot());
     session = new RaceSession(sdk, game);
-    cardSignature = ''; lastLocal = null; lastPhase = null; lastRoundAudio = null;
+    lastLocal = null; lastPhase = null; lastRoundAudio = null;
     element('room').textContent = context.roomCode;
     element('copy').textContent = 'Copy room code';
     element('room-input').value = context.roomCode;
@@ -127,20 +143,6 @@ function updateInterface() {
   element('ready').disabled = busy || session.transportLost || session.waitingForHost ||
     !local || !['waiting', 'finished'].includes(state.phase) || (local.ready && state.phase !== 'finished') || session.pendingReady;
   element('ready').textContent = session.pendingReady || (local?.ready && state.phase === 'waiting') ? 'Ready — waiting for opponent' : state.phase === 'finished' ? 'Ready for rematch' : 'Ready to race';
-  const summary = state.players.map((player) => [player.id, player.slot, player.name, player.ready, player.connected, Math.floor(player.distance), player.lives, player.wins]);
-  const signature = JSON.stringify(summary);
-  if (signature !== cardSignature) {
-    cardSignature = signature;
-    element('players').replaceChildren(...state.players.map((player) => {
-      const card = document.createElement('div'); card.className = 'runner-card';
-      card.dataset.playerId = player.id; card.dataset.slot = player.slot;
-      card.dataset.distance = String(Math.floor(player.distance)); card.dataset.ready = String(player.ready);
-      const name = document.createElement('strong'); name.textContent = player.name + (player.id === session.localId ? ' (you)' : '');
-      const details = document.createElement('span');
-      details.textContent = `${Math.floor(player.distance)} m · ${player.lives} lives · ${player.wins} wins · ${!player.connected ? 'Disconnected' : player.ready ? 'Ready' : 'Not ready'}`;
-      card.append(name, details); return card;
-    }));
-  }
   const debug = element('debug');
   debug.dataset.role = session.isHost ? 'host' : 'peer'; debug.dataset.tick = state.tick;
   debug.dataset.round = state.round; debug.dataset.phase = state.phase; debug.dataset.migrations = session.migrations;
@@ -160,12 +162,43 @@ function updateInterface() {
   lastPhase = state.phase;
 }
 
+function updateRunnerView(view, player) {
+  const { figure, isLocal } = view;
+  figure.hidden = !player;
+  const card = figure.querySelector('figcaption');
+  card.classList.toggle('runner-card', Boolean(player));
+  if (!player) {
+    delete card.dataset.playerId;
+    view.signature = '';
+    return;
+  }
+  const distance = Math.floor(player.distance);
+  const signature = JSON.stringify([player.id, player.slot, player.name, player.ready, player.connected, distance, player.lives, player.wins]);
+  if (signature === view.signature) return;
+  view.signature = signature;
+  card.dataset.playerId = player.id;
+  card.dataset.slot = player.slot;
+  card.dataset.distance = String(distance);
+  card.dataset.ready = String(player.ready);
+  card.querySelector('strong').textContent = player.name + (isLocal ? ' (YOU)' : ' · Opponent');
+  const status = !player.connected ? 'Disconnected' : player.lives === 0 ? 'Eliminated' : player.ready ? 'Ready' : 'Not ready';
+  card.querySelector('span').textContent = `${distance} m · ${player.lives} lives · ${player.wins} wins · ${status}`;
+}
+
 function frame(now) {
   if (closed) return;
   const dt = Math.min(250, now - lastTime); lastTime = now;
   if (session) {
     session.frame(dt, input());
-    renderer.draw(game, session, dt);
+    const { round, phase, players } = game.state;
+    for (const view of views) {
+      const runner = players.find(({ id }) => (id === session.localId) === view.isLocal);
+      updateRunnerView(view, runner);
+      if (runner) view.renderer.draw(game.worlds.get(runner.id), runner, {
+        round, dt, racing: phase === 'racing',
+        useLocalEffects: !session.isHost && !session.waitingForHost,
+      });
+    }
     updateInterface();
   }
   requestAnimationFrame(frame);
