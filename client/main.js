@@ -1,3 +1,4 @@
+import { browserStorage, connectSingleplayer } from './platform.js';
 import { Player } from "./player.js";
 import { InputHandler } from "./input.js";
 import { BackGround } from "./BackGround.js";
@@ -7,7 +8,7 @@ import { GameAudio } from "./audio.js";
 
 
 
-window.addEventListener('load', () => {
+window.addEventListener('load', async () => {
         const canvas = document.getElementById('canvas1');
         const ctx = canvas.getContext('2d');
         canvas.width = 500;
@@ -38,6 +39,8 @@ window.addEventListener('load', () => {
         const backButton = document.getElementById('backButton');
         const resetScoresButton = document.getElementById('resetScoresButton');
         const runtimeConfig = window.SHADOWDOG_CONFIG || {};
+        const isMultigames = runtimeConfig.platform === 'multigames';
+        let platform = null;
         const adminUsername = String(runtimeConfig.adminUsername || window.ADMIN_USERNAME || 'harel').trim().toLowerCase();
         const openSignupButton = document.getElementById('openSignupButton');
         const openLoginButton = document.getElementById('openLoginButton');
@@ -84,7 +87,7 @@ window.addEventListener('load', () => {
         let selectedDifficulty = 'normal';
         let playerName = 'Player';
         const AUDIO_MUTED_KEY = 'shadowdog_audio_muted';
-        const savedAudioMuted = localStorage.getItem(AUDIO_MUTED_KEY) === '1';
+        const savedAudioMuted = browserStorage.getItem(AUDIO_MUTED_KEY) === '1';
         let authToken = '';
         let currentUser = '';
         let authMode = 'login';
@@ -96,7 +99,7 @@ window.addEventListener('load', () => {
             const parsed = Number.parseInt(String(value || ''), 10);
             return parsed === 30 ? 30 : 7;
         };
-        let selectedTrendDays = normalizeTrendDays(localStorage.getItem(TREND_RANGE_STORAGE_KEY));
+        let selectedTrendDays = normalizeTrendDays(browserStorage.getItem(TREND_RANGE_STORAGE_KEY));
         const audio = new GameAudio({ muted: savedAudioMuted });
         const unlockAndStartBgm = () => {
             audio.ensureStarted();
@@ -219,7 +222,7 @@ window.addEventListener('load', () => {
         }
 
         function userCanSeeAdminReset() {
-            const loggedInAdmin = Boolean(currentUser) && currentUser.trim().toLowerCase() === adminUsername;
+            const loggedInAdmin = !isMultigames && Boolean(currentUser) && currentUser.trim().toLowerCase() === adminUsername;
             return loggedInAdmin;
         }
 
@@ -273,6 +276,7 @@ window.addEventListener('load', () => {
         }
 
         async function apiFetch(path, options = {}) {
+            if (isMultigames) throw new Error('Server API is unavailable in the MultiGames edition');
             const opts = { ...options };
             const headers = { ...(opts.headers || {}) };
             if (authToken && !headers.Authorization) {
@@ -322,7 +326,7 @@ window.addEventListener('load', () => {
 
         async function startGameSessionTracking() {
             activeGameSessionId = null;
-            if (!currentUser) return;
+            if (isMultigames || !currentUser) return;
             try {
                 const res = await apiFetch('/analytics/session/start', {
                     method: 'POST',
@@ -727,6 +731,7 @@ window.addEventListener('load', () => {
         }
 
         async function saveScore(game) {
+            if (isMultigames) return platform.scores.save(platform.playerName, game.score, game.difficulty);
             if (!currentUser) return false;
             const entry = {
                 score: game.score,
@@ -751,6 +756,7 @@ window.addEventListener('load', () => {
             const difficultyKeys = ['easy', 'normal', 'hard'];
             const byDifficulty = { easy: [], normal: [], hard: [] };
             const responses = await Promise.all(difficultyKeys.map(async (difficulty) => {
+                if (isMultigames) return { difficulty, data: platform.scores.list(difficulty) };
                 try {
                     const res = await fetch(apiUrl(`/scores?difficulty=${difficulty}&limit=5`));
                     if (!res.ok) return { difficulty, data: [] };
@@ -787,7 +793,7 @@ window.addEventListener('load', () => {
         }
 
         function loadPlayerSettings() {
-            const savedDifficulty = localStorage.getItem('shadowdog_difficulty');
+            const savedDifficulty = browserStorage.getItem('shadowdog_difficulty');
             if (savedDifficulty && DIFFICULTY_SETTINGS[savedDifficulty]) {
                 selectedDifficulty = savedDifficulty;
                 const radio = preGameScreen.querySelector(`input[name="difficulty"][value="${savedDifficulty}"]`);
@@ -966,7 +972,7 @@ window.addEventListener('load', () => {
                     saveScore(game).then((saved) => {
                         game.scoreSaved = saved;
                         if (!saved) {
-                            showToast('Score was not saved. Please log in and try again.', 'error');
+                            showToast(isMultigames ? 'Browser storage is unavailable. Score is kept for this session only.' : 'Score was not saved. Please log in and try again.', 'error');
                         }
                     });
                 }
@@ -989,8 +995,35 @@ window.addEventListener('load', () => {
             });
         }
 
-        setAuthState('', '');
-        hydrateAuthFromServer();
+        if (isMultigames) {
+            const start = document.getElementById('startButton');
+            start.disabled = true;
+            scoresButton.disabled = true;
+            authStatusTop.textContent = 'Connecting…';
+            openSignupButton.style.display = 'none';
+            openLoginButton.style.display = 'none';
+            logoutButton.style.display = 'none';
+            scoresButton.textContent = 'Local High Scores';
+            scoresScreen.querySelector('h2').textContent = 'Local High Scores';
+            scoresScreen.querySelector('.scoresNotice').textContent = 'Scores are saved in this browser only, when storage is available.';
+            try {
+                platform = await connectSingleplayer(audio);
+                playerName = platform.playerName;
+                authStatusTop.textContent = playerName;
+                start.disabled = false;
+                scoresButton.disabled = false;
+                window.addEventListener('pagehide', () => platform.close(), { once: true });
+                window.addEventListener('pageshow', (event) => {
+                    if (event.persisted) location.reload();
+                });
+            } catch (error) {
+                authStatusTop.textContent = 'Connection failed — reload to retry';
+                showToast(error.message || 'MultiGames connection failed. Reload to retry.');
+            }
+        } else {
+            setAuthState('', '');
+            hydrateAuthFromServer();
+        }
         updateAudioToggleLabel();
         unlockAndStartBgm();
         window.addEventListener('pointerdown', unlockAndStartBgm, { once: true, passive: true });
@@ -1000,7 +1033,7 @@ window.addEventListener('load', () => {
             audioToggleButton.addEventListener('click', () => {
                 audio.ensureStarted();
                 const muted = audio.toggleMuted();
-                localStorage.setItem(AUDIO_MUTED_KEY, muted ? '1' : '0');
+                browserStorage.setItem(AUDIO_MUTED_KEY, muted ? '1' : '0');
                 updateAudioToggleLabel();
             });
         }
@@ -1106,10 +1139,10 @@ window.addEventListener('load', () => {
 
         confirmStart.addEventListener('click', () => {
             if (gameStarted) return;
-            playerName = currentUser || 'Player';
+            playerName = platform?.playerName || currentUser || 'Player';
             const selected = preGameScreen.querySelector('input[name="difficulty"]:checked');
             selectedDifficulty = selected ? selected.value : 'normal';
-            localStorage.setItem('shadowdog_difficulty', selectedDifficulty);
+            browserStorage.setItem('shadowdog_difficulty', selectedDifficulty);
             gameStarted = true;
             preGameScreen.style.display = 'none';
             canvas.style.display = 'block';
@@ -1162,7 +1195,7 @@ window.addEventListener('load', () => {
             adminTrend7Button.addEventListener('click', () => {
                 if (selectedTrendDays === 7) return;
                 selectedTrendDays = 7;
-                localStorage.setItem(TREND_RANGE_STORAGE_KEY, '7');
+                browserStorage.setItem(TREND_RANGE_STORAGE_KEY, '7');
                 updateTrendRangeUI();
                 if (adminScreen && adminScreen.style.display === 'flex') {
                     openAdminPanel();
@@ -1174,7 +1207,7 @@ window.addEventListener('load', () => {
             adminTrend30Button.addEventListener('click', () => {
                 if (selectedTrendDays === 30) return;
                 selectedTrendDays = 30;
-                localStorage.setItem(TREND_RANGE_STORAGE_KEY, '30');
+                browserStorage.setItem(TREND_RANGE_STORAGE_KEY, '30');
                 updateTrendRangeUI();
                 if (adminScreen && adminScreen.style.display === 'flex') {
                     openAdminPanel();
