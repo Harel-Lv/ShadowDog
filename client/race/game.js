@@ -40,7 +40,7 @@ export class RaceGame {
       else if (this.state.players.length < FIELD.maxPlayers) {
         const slot = [0, 1].find((value) => !this.state.players.some((entry) => entry.slot === value));
         this.state.players.push(this.addRunner(player, slot));
-      } else if (this.state.phase === 'waiting' || this.state.phase === 'finished') {
+      } else if (this.state.phase === 'waiting') {
         const index = this.state.players.findIndex((entry) => !entry.connected);
         if (index >= 0) {
           const replaced = this.state.players[index];

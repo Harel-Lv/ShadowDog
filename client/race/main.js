@@ -3,9 +3,11 @@ import { browserStorage } from '../platform.js';
 import { FIELD, RaceGame } from './game.js';
 import { RaceSession } from './network.js';
 import { RaceRenderer } from './renderer.js';
+import { RaceStandings } from './standings.js';
 
 const element = (id) => document.getElementById(id);
 const game = new RaceGame(0x5ad0d09);
+const standings = new RaceStandings();
 const views = [
   { figure: element('local-view'), renderer: new RaceRenderer(element('race')), isLocal: true },
   { figure: element('opponent-view'), renderer: new RaceRenderer(element('opponent-race')), isLocal: false },
@@ -89,6 +91,7 @@ async function connect(room) {
   session?.close(); session = null; stopAudio?.(); clearInput(); audio.stopBgm();
   for (const view of views) updateRunnerView(view, null);
   setOpponentExpanded(false);
+  standings.reset();
   let sdk;
   try {
     const { createMultiGamesSDK } = await import('../multigames-sdk.js');
@@ -125,12 +128,11 @@ element('copy').addEventListener('click', async () => {
 function describeState() {
   const state = game.state;
   if (session.transportLost || session.waitingForHost) return 'Connection interrupted — waiting for the host. Your progress is saved.';
+  if (state.phase === 'finished') return `Round ${state.round} complete`;
   if (!state.players.some((player) => player.id === session.localId)) return 'A race is in progress. You can join the next round.';
   if (state.phase === 'waiting') return session.roster.length < 2 ? 'Share this room code with a friend. Waiting for another runner…' : 'Both players: press Ready to race.';
   if (state.phase === 'countdown') return `Race starts in ${Math.ceil(state.countdownMs / 1000)}…`;
-  if (state.phase === 'racing') return `Round ${state.round} · Hard · ${FIELD.target} m finish`;
-  const names = state.players.filter((player) => state.winners.includes(player.id)).map((player) => player.name);
-  return names.length !== 1 ? 'Draw! Ready for a rematch?' : `${names[0]} wins ${state.reason === 'survival' ? 'by surviving' : 'at the finish line'}! Ready for a rematch?`;
+  return `Round ${state.round} · Hard · ${FIELD.target} m finish`;
 }
 
 function updateInterface() {
@@ -139,10 +141,18 @@ function updateInterface() {
   const local = state.players.find((player) => player.id === session.localId);
   document.body.classList.toggle('race-active', ['racing', 'countdown'].includes(state.phase));
   element('connection').textContent = `${session.isHost ? 'Host' : 'Peer'} · ${session.roster.length}/2 connected`;
-  element('status').textContent = describeState();
-  element('ready').disabled = busy || session.transportLost || session.waitingForHost ||
-    !local || !['waiting', 'finished'].includes(state.phase) || (local.ready && state.phase !== 'finished') || session.pendingReady;
-  element('ready').textContent = session.pendingReady || (local?.ready && state.phase === 'waiting') ? 'Ready — waiting for opponent' : state.phase === 'finished' ? 'Ready for rematch' : 'Ready to race';
+  const status = describeState();
+  if (element('status').textContent !== status) element('status').textContent = status;
+  const showingResult = standings.update(state, session.localId);
+  element('race-rules').hidden = showingResult;
+  const canRematch = state.phase === 'finished' && session.roster.some(({ id }) => id === session.localId);
+  const waiting = session.pendingReady || (local?.ready && state.phase === 'waiting');
+  const ready = element('ready');
+  ready.disabled = busy || session.transportLost || session.waitingForHost ||
+    (!canRematch && (!local || state.phase !== 'waiting')) || waiting;
+  const readyLabel = waiting ? 'Ready — waiting for opponent' : showingResult ? 'Ready for rematch' : 'Ready to race';
+  if (ready.textContent !== readyLabel) ready.textContent = readyLabel;
+  ready.classList.toggle('rematch', showingResult);
   const debug = element('debug');
   debug.dataset.role = session.isHost ? 'host' : 'peer'; debug.dataset.tick = state.tick;
   debug.dataset.round = state.round; debug.dataset.phase = state.phase; debug.dataset.migrations = session.migrations;

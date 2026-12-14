@@ -38,7 +38,9 @@ Official guide: https://test-docs.multigames.io/versions/v0.0.2/index.html
   Down sits on the ground and dives from the air. Touch buttons provide the same
   controls.
 - The first runner to 250 m wins, or the last dog alive wins. A simultaneous
-  finish or simultaneous elimination is a draw. There is no time-based winner.
+  finish or simultaneous elimination is a draw. The race progress shows both
+  runners and the lead in meters. The result shows the reason and final distances
+  while players get ready for a rematch.
 - The host owns physics, collision detection, scoring and round transitions.
   Peers send input, receive snapshots and interpolate their display.
 - A player leaving during countdown cancels that start. During a race, disconnected

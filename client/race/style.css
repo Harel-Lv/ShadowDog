@@ -59,3 +59,30 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
   .runner-card { font-size: 14px; }
   p { font-size: 13px; }
 }
+
+#race-progress { margin-bottom: 14px; padding: 10px 14px; border: 1px solid #2c4151; border-radius: 12px; background: #0d1925; }
+.progress-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.progress-heading h2 { font-size: 16px; overflow-wrap: anywhere; }
+.progress-heading > span { flex: none; font-size: 14px; color: #b7c9da; }
+#progress-runners { display: grid; grid-template-columns: minmax(0, 200px) 1fr; align-items: center; gap: 6px 12px; margin-top: 7px; }
+.progress-row { display: contents; --runner-color: #52ead2; }
+.progress-row[data-slot="1"] { --runner-color: #ffbf6b; }
+.progress-row > span { color: var(--runner-color); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress-track {
+  position: relative; height: 8px; margin-inline: 6px; border-radius: 4px;
+  background: linear-gradient(to right, var(--runner-color) var(--progress), #294052 var(--progress));
+}
+.progress-track::after { content: ""; position: absolute; right: 0; top: -3px; width: 2px; height: 14px; background: #c5d2dd; }
+.progress-marker { position: absolute; z-index: 1; left: var(--progress); top: 50%; width: 12px; height: 12px; border: 2px solid #0d1925; border-radius: 50%; background: var(--runner-color); transform: translate(-50%, -50%); }
+#race-result { margin: 6px 0 14px; }
+#result-title { font-size: clamp(24px, 5vw, 36px); overflow-wrap: anywhere; }
+#result-reason { margin-top: 4px; overflow-wrap: anywhere; }
+#result-distances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; max-width: 500px; }
+#result-distances > div { padding: 8px 12px; border-left: 3px solid #52ead2; background: #11202e; border-radius: 5px; overflow-wrap: anywhere; }
+#result-distances > div[data-slot="1"] { border-color: #ffbf6b; }
+#result-distances dt { font-size: 14px; color: #b7c9da; }
+#result-distances dd { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#ready.rematch { min-height: 44px; }
+@media (max-width: 600px) {
+  #progress-runners { grid-template-columns: minmax(0, 42%) 1fr; }
+}
