@@ -29,12 +29,14 @@ Official guide: https://test-docs.multigames.io/versions/v0.0.2/index.html
 
 ## Game rules and controls
 
-- Two runners race on the same deterministic obstacle course, shown in separate
-  lanes. Each has five lives, energy, distance and cleared-obstacle history.
-- Auto-run at 12 m/s; Right/Run accelerates, Left/Brake slows down. Up/Space jumps,
-  Enter rolls using energy, and Down dives. Touch buttons provide the same actions.
-- First to 600 m wins. At 60 seconds (or if everyone is eliminated), the connected
-  runner with the greatest distance wins. Equal finish times/distances draw.
+- Each player has the singleplayer 500 × 500 game view and the Hard difficulty
+  rules. The black and silver dogs have separate lives, stamina, score and
+  progress. Both courses use the same initial random seed.
+- Left and Right start running and move the dog. Up or Space jumps. Enter rolls.
+  Down sits on the ground and dives from the air. Touch buttons provide the same
+  controls.
+- The first runner to 250 m wins, or the last dog alive wins. A simultaneous
+  finish or simultaneous elimination is a draw. There is no time-based winner.
 - The host owns physics, collision detection, scoring and round transitions.
   Peers send input, receive snapshots and interpolate their display.
 - A player leaving during countdown cancels that start. During a race, disconnected
@@ -43,7 +45,7 @@ Official guide: https://test-docs.multigames.io/versions/v0.0.2/index.html
   player joining mid-race waits until the next round. Disconnection does not heal
   damage or reset progress.
 - If the SDK promotes a peer, it continues from its latest accepted snapshot,
-  including course seed, timers, health, energy, collision history and win counts.
+  including enemy positions, random generator state, timers, health, stamina and win counts.
   Host identity and sequence checks reject stale snapshots and forged peer state.
   Input expires after 300 ms without an update. A rematch preserves win counts.
 - The I key exposes role, host, state age, sequence, round and migration diagnostics.

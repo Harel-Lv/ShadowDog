@@ -23,7 +23,7 @@ export class Player {
     this.y = this.game.height - this.height - this.game.groundMargin;
     this.vy = 0;
     this.weight = PLAYER_CONFIG.weight;
-    this.image = document.getElementById("player");
+    this.image = this.game.image(this.game.playerImage);
     this.speed = 0;
     this.frameX = 0;
     this.frameY = 0;

@@ -17,7 +17,7 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 #connection { color: #a9bed3; font-size: 14px; }
 #room { color: #52ead2; font-family: monospace; font-size: 20px; letter-spacing: 3px; }
 #status { margin: 12px 0; font-weight: 650; min-height: 24px; }
-canvas { width: 100%; height: auto; display: block; border: 1px solid #345165; border-radius: 12px; background: #08101b; }
+#race { position: static; transform: none; display: block; margin: auto; }
 #players { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; }
 .runner-card { flex: 1; min-width: 200px; border-left: 3px solid #52ead2; padding: 8px 12px; background: #11202e; border-radius: 5px; }
 .runner-card[data-slot="1"] { border-color: #ffbf6b; }
@@ -30,7 +30,7 @@ canvas { width: 100%; height: auto; display: block; border: 1px solid #345165; b
 .race-active header { margin-bottom: 8px; }
 .race-active .panel { padding: 10px; margin-bottom: 10px; }
 .race-active #status { margin: 6px 0; }
-.race-active canvas { width: min(100%, calc((100dvh - 250px) * 1.6)); margin: auto; }
+
 @media (pointer: coarse) {
   .touch { display: flex; position: fixed; z-index: 10; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; right: 12px; justify-content: space-between; pointer-events: none; gap: 8px; }
   .touch button { width: 65px; height: 65px; border-radius: 50%; padding: 0; font-size: 13px; pointer-events: auto; touch-action: none; user-select: none; background: #102d40ef; }

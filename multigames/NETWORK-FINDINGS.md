@@ -5,8 +5,8 @@
 - The unmodified SDK 0.0.2 consumes a platform iframe INIT response and completes
   signaling attachment. Two browser sessions receive the correct host/peer roles
   and the same two-player roster.
-- Pure rule/network tests verify deterministic finish/tie/timeout outcomes, separate
-  lives/energy/collisions, rematches and win counts, complete snapshot restoration,
+- Pure rule/network tests verify deterministic finish/survival/draw outcomes, separate
+  lives/stamina/collisions, rematches and win counts, complete snapshot restoration,
   input expiry, authenticated sender binding and stale-state rejection.
 - Two isolated browser contexts using the test-only SDK-compatible transport verify
   both-ready start, independent inputs and shared progress, host departure without

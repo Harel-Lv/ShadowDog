@@ -63,7 +63,6 @@ export class RaceSession {
       this.accumulator = 0;
       this.sinceReliable = 1000;
       if (this.isHost) {
-        this.game.resumeAsHost();
         this.transportLost = false;
         this.migrationLatency = Math.max(0, Math.round(this.now() - this.lastStateAt));
       }

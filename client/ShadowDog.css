@@ -18,7 +18,7 @@ body {
   --auth-accent-a: #00ffcc;
   --auth-accent-b: #00c2a0;
 }
-#canvas1 {
+#canvas1, #race {
     border: 5px solid #000;
     position: absolute;
     top: 50%;
@@ -797,7 +797,7 @@ body {
 }
 
 @media (max-width: 768px) {
-  #canvas1 {
+  #canvas1, #race {
     width: min(96vw, 500px);
     max-height: 78vh;
   }

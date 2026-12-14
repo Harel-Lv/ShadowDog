@@ -1,7 +1,7 @@
 export class Collision {
     constructor(game, x, y) {
         this.game = game;
-        this.image = document.getElementById('boom');
+        this.image = this.game.image('boom');
         this.spriteWidth = 200;
         this.spriteHeight = 300;
         this.sizeModifier = 0.5; // Size modifier for the explosion

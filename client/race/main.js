@@ -1,6 +1,6 @@
 import { GameAudio } from '../audio.js';
 import { browserStorage } from '../platform.js';
-import { RaceGame } from './game.js';
+import { FIELD, RaceGame } from './game.js';
 import { RaceSession } from './network.js';
 import { RaceRenderer } from './renderer.js';
 
@@ -10,6 +10,10 @@ const renderer = new RaceRenderer(element('race'));
 const audio = new GameAudio({ muted: browserStorage.getItem('shadowdog_audio_muted') === '1' });
 const pressed = new Map();
 const keyboard = new Set();
+const inputUntil = new Map();
+function keepTap(action) {
+  if (action) inputUntil.set(action, performance.now() + 80);
+}
 const keyActions = { ArrowUp: 'jump', Space: 'jump', Enter: 'roll', ArrowDown: 'dive', ArrowLeft: 'brake', ArrowRight: 'run' };
 let session = null;
 let busy = false;
@@ -31,13 +35,13 @@ element('sound').addEventListener('click', () => {
 updateSoundLabel();
 
 function clearInput() {
-  keyboard.clear(); pressed.clear();
+  keyboard.clear(); pressed.clear(); inputUntil.clear();
   document.querySelectorAll('[data-action]').forEach((button) => button.classList.remove('pressed'));
 }
 window.addEventListener('keydown', (event) => {
   if (['INPUT', 'TEXTAREA', 'BUTTON'].includes(event.target?.tagName) || event.target?.isContentEditable) return;
   if (event.code === 'KeyI' && !event.repeat) element('debug').hidden = !element('debug').hidden;
-  if (keyActions[event.code]) { event.preventDefault(); keyboard.add(event.code); }
+  if (keyActions[event.code]) { event.preventDefault(); keyboard.add(event.code); keepTap(keyActions[event.code]); }
 });
 window.addEventListener('keyup', (event) => keyboard.delete(event.code));
 window.addEventListener('blur', clearInput);
@@ -45,7 +49,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) clear
 for (const button of document.querySelectorAll('[data-action]')) {
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault(); button.setPointerCapture(event.pointerId);
-    pressed.set(event.pointerId, button.dataset.action); button.classList.add('pressed');
+    pressed.set(event.pointerId, button.dataset.action); keepTap(button.dataset.action); button.classList.add('pressed');
   });
   const release = (event) => { pressed.delete(event.pointerId); button.classList.remove('pressed'); };
   button.addEventListener('pointerup', release);
@@ -54,6 +58,10 @@ for (const button of document.querySelectorAll('[data-action]')) {
 }
 function input() {
   const actions = new Set([...pressed.values(), ...[...keyboard].map((key) => keyActions[key])]);
+  for (const [action, until] of inputUntil) {
+    if (until > performance.now()) actions.add(action);
+    else inputUntil.delete(action);
+  }
   return Object.fromEntries(['jump', 'roll', 'dive', 'run', 'brake'].map((key) => [key, actions.has(key)]));
 }
 
@@ -104,9 +112,9 @@ function describeState() {
   if (!state.players.some((player) => player.id === session.localId)) return 'A race is in progress. You can join the next round.';
   if (state.phase === 'waiting') return session.roster.length < 2 ? 'Share this room code with a friend. Waiting for another runner…' : 'Both players: press Ready to race.';
   if (state.phase === 'countdown') return `Race starts in ${Math.ceil(state.countdownMs / 1000)}…`;
-  if (state.phase === 'racing') return `Round ${state.round} · ${Math.max(0, Math.ceil((60_000 - state.elapsedMs) / 1000))} seconds left`;
+  if (state.phase === 'racing') return `Round ${state.round} · Hard · ${FIELD.target} m finish`;
   const names = state.players.filter((player) => state.winners.includes(player.id)).map((player) => player.name);
-  return names.length === 2 ? 'Draw! Ready for a rematch?' : `${names[0] || 'Nobody'} wins${state.reason === 'distance' ? ' on distance' : ''}! Ready for a rematch?`;
+  return names.length !== 1 ? 'Draw! Ready for a rematch?' : `${names[0]} wins ${state.reason === 'survival' ? 'by surviving' : 'at the finish line'}! Ready for a rematch?`;
 }
 
 function updateInterface() {
