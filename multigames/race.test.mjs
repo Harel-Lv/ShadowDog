@@ -209,7 +209,7 @@ test('disconnect pauses simulation, reconnect resumes and timeout cannot award a
   assert.equal(game.state.disconnectMs, 0);
   assert.ok(game.state.players[0].distance > distance);
   game.markLeft('b');
-  for (let i = 0; i < 601; i++) game.step();
+  game.advanceDisconnect(10000);
   assert.deepEqual(game.state.winners, ['a']);
   assert.equal(game.state.reason, 'disconnect');
   assert.deepEqual(game.state.players.map(player => player.wins), [1, 0]);
@@ -227,4 +227,79 @@ test('a new opponent resets series scores while a returning opponent preserves t
     game.setRoster([roster[0], { id: 'c', name: 'New' }]);
     assert.deepEqual(game.state.players.map(player => player.wins), [0, 0]);
   }
+});
+
+test('SDK data-channel loss pauses despite an unchanged roster and cannot win by silence', async () => {
+  const { createMultiGamesSDK } = await import('@multigames/sdk');
+  const sdk = createMultiGamesSDK();
+  sdk.context = {
+    mode: 'MULTIPLAYER', sessionId: 'test', roomCode: '123456',
+    localPlayer: roster[0], players: roster, isHost: true,
+    lobby: { hostId: 'a', players: roster },
+  };
+  let now = 0;
+  const game = racingGame();
+  const network = new RaceSession(sdk, game, () => now);
+  network.receive({version: 1, type: 'INPUT', round: 1, sequence: 40, input: {}}, 'b');
+  sdk.handleWebRtcPeerDisconnected('b', 'PEER_CONNECTION_FAILED');
+  now = 1600;
+  network.frame(250, {run: true});
+  assert.equal(game.state.players[1].connected, false);
+  const distance = game.state.players[0].distance;
+  now = 11600;
+  network.frame(250, {run: true});
+  assert.equal(game.state.players[0].distance, distance);
+  assert.equal(game.state.reason, 'disconnect');
+  assert.deepEqual(game.state.winners, ['a']);
+});
+
+test('a long frame gap consumes wall-clock grace and a late packet cannot undo the verdict', () => {
+  let now = 0;
+  const sdk = fakeSdk(true), game = racingGame();
+  const network = new RaceSession(sdk, game, () => now);
+  now = 30000;
+  network.receive({version: 1, type: 'INPUT', round: 1, sequence: 1, input: {}}, 'b');
+  assert.equal(game.state.reason, 'disconnect');
+  assert.deepEqual(game.state.winners, ['a']);
+});
+
+test('restored input resumes within grace, including a restarted sequence', () => {
+  let now = 0;
+  const game = racingGame(), sdk = fakeSdk(true);
+  const network = new RaceSession(sdk, game, () => now);
+  network.receive({version: 1, type: 'INPUT', round: 1, sequence: 99, input: {}}, 'b');
+  now = 1600; network.frame(250, {});
+  assert.equal(game.state.players[1].connected, false);
+  now = 2000;
+  network.receive({version: 1, type: 'INPUT', round: 1, sequence: 1, input: {run: true}}, 'b');
+  network.frame(16.7, {});
+  assert.equal(game.state.players[1].connected, true);
+  assert.equal(game.state.disconnectMs, 0);
+  assert.equal(game.state.phase, 'racing');
+});
+
+test('roster departure grace uses wall time with one frame per second', () => {
+  let now = 0;
+  const game = racingGame(), sdk = fakeSdk(true);
+  const network = new RaceSession(sdk, game, () => now);
+  sdk.context.players = [roster[0]];
+  sdk.context.lobby.players = [roster[0]];
+  network.refreshContext();
+  network.frame(16.7, {});
+  for (let i = 0; i < 10; i++) { now += 1000; network.frame(250, {}); }
+  assert.equal(game.state.reason, 'disconnect');
+  assert.deepEqual(game.state.winners, ['a']);
+});
+
+test('unchanged lobby updates neither double-count nor reset grace', () => {
+  let now = 0;
+  const game = racingGame(), sdk = fakeSdk(true);
+  const network = new RaceSession(sdk, game, () => now);
+  now = 2000; network.frame(250, {});
+  assert.equal(game.state.disconnectMs, 500);
+  now = 4000; network.refreshContext();
+  assert.equal(game.state.disconnectMs, 2500);
+  now = 5000; network.refreshContext();
+  assert.equal(game.state.disconnectMs, 3500);
+  assert.equal(game.state.phase, 'racing');
 });

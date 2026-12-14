@@ -16,6 +16,8 @@ export class RaceSession {
     this.localId = '';
     this.roster = [];
     this.inputs = new Map();
+    this.lastPeerInput = new Map();
+    this.disconnectClock = null;
     this.inputSequences = new Map();
     this.sequence = 0;
     this.inputSequence = 0;
@@ -57,6 +59,9 @@ export class RaceSession {
     this.hostId = nextHost;
     this.localId = context.localPlayer.id;
     this.roster = (context.lobby?.players || context.players).slice(0, FIELD.maxPlayers);
+    for (const player of this.roster) {
+      if (!this.lastPeerInput.has(player.id)) this.lastPeerInput.set(player.id, this.now());
+    }
     if (changed) {
       this.migrations++;
       this.migrationStartedAt = this.lastStateAt;
@@ -66,6 +71,9 @@ export class RaceSession {
       this.lastSequence = -1;
       this.inputs.clear();
       this.inputSequences.clear();
+      this.lastPeerInput.clear();
+      for (const player of this.roster) this.lastPeerInput.set(player.id, this.now());
+      this.disconnectClock = null;
       this.accumulator = 0;
       this.sinceReliable = 1000;
       if (this.isHost) {
@@ -73,7 +81,11 @@ export class RaceSession {
         this.migrationLatency = Math.max(0, Math.round(this.now() - this.lastStateAt));
       }
     }
-    if (this.isHost) this.game.setRoster(this.roster);
+    if (this.isHost) {
+      this.updateConnections();
+      this.game.setRoster(this.roster);
+      this.updateConnections();
+    }
   }
 
   selectSkin(skin) {
@@ -85,7 +97,9 @@ export class RaceSession {
   handleReady(sender, round, skin) {
     if (this.closed || !this.isHost || !this.roster.some((player) => player.id === sender) || round !== this.game.state.round) return;
     if (this.game.state.phase === 'finished') this.game.newRound();
+    this.updateConnections();
     this.game.setRoster(this.roster);
+    this.updateConnections();
     this.game.selectSkin(sender, skin);
     this.game.ready(sender);
     const started = this.game.beginIfReady();
@@ -104,7 +118,11 @@ export class RaceSession {
     if (packet.type === 'STATE') { this.acceptState(packet, sender); return; }
     if (packet.type !== 'INPUT' || !this.isHost || packet.round !== this.game.state.round ||
         !this.roster.some((player) => player.id === sender) || sender === this.localId ||
-        !Number.isSafeInteger(packet.sequence) || packet.sequence <= (this.inputSequences.get(sender) ?? -1)) return;
+        !Number.isSafeInteger(packet.sequence)) return;
+    // Charge elapsed disconnection time before a late packet can restore a player.
+    this.updateConnections();
+    if (packet.sequence <= (this.inputSequences.get(sender) ?? -1)) return;
+    this.lastPeerInput.set(sender, this.now());
     this.inputSequences.set(sender, packet.sequence);
     // Never use an id claimed inside an input packet to select another player's dog.
     this.inputs.set(sender, { value: normalizeInput(packet.input), at: this.now() });
@@ -132,8 +150,43 @@ export class RaceSession {
     else this.sdk.sendPacket(packet);
   }
 
+  updateConnections() {
+    if (!this.isHost || this.transportLost) return;
+    const state = this.game.state;
+    const now = this.now();
+    const trackingDisconnect = this.disconnectClock?.round === state.round;
+    if (trackingDisconnect) {
+      this.game.advanceDisconnect(now - this.disconnectClock.at);
+    }
+    const rosterIds = new Set(this.roster.map((player) => player.id));
+    for (const player of state.players) {
+      const present = rosterIds.has(player.id);
+      const receiving = player.id === this.localId || now - (this.lastPeerInput.get(player.id) ?? now) < 1500;
+      const connected = present && receiving;
+      if (player.connected && !connected) {
+        this.inputs.delete(player.id);
+        this.inputSequences.delete(player.id);
+        if (present) {
+          const lostAt = this.lastPeerInput.get(player.id) + 1500;
+          player.connected = false;
+          if (!trackingDisconnect) this.game.advanceDisconnect(Math.max(0, now - lostAt));
+        }
+      }
+      player.connected = connected;
+      if (!player.connected && state.phase === 'waiting') player.ready = false;
+    }
+    const disconnected = state.players.some((player) => !player.connected);
+    if (disconnected) {
+      this.disconnectClock = { round: state.round, at: now };
+    } else {
+      state.disconnectMs = 0;
+      this.disconnectClock = null;
+    }
+  }
+
   frame(deltaMs, input) {
     if (this.closed) return;
+    this.updateConnections();
     const dt = Math.max(0, Math.min(deltaMs, 250));
     this.sinceReady += dt;
     this.sinceInput += dt;

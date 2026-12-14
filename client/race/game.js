@@ -114,6 +114,15 @@ export class RaceGame {
     }
   }
 
+  advanceDisconnect(elapsedMs) {
+    const state = this.state;
+    if (state.phase !== 'racing' || state.players.every((player) => player.connected)) return;
+    state.disconnectMs = Math.min(10000, (state.disconnectMs ?? 0) + Math.max(0, elapsedMs));
+    if (state.disconnectMs >= 10000) {
+      this.finish(state.players.filter((player) => player.connected && player.lives > 0).map((player) => player.id), 'disconnect');
+    }
+  }
+
   step(inputs = {}) {
     const state = this.state;
     state.tick++;
@@ -130,10 +139,6 @@ export class RaceGame {
     }
     if (state.phase !== 'racing') return;
     if (state.players.some((player) => !player.connected)) {
-      state.disconnectMs = Math.min(10000, (state.disconnectMs ?? 0) + STEP);
-      if (state.disconnectMs >= 10000) {
-        this.finish(state.players.filter((player) => player.connected && player.lives > 0).map((player) => player.id), 'disconnect');
-      }
       return;
     }
     state.disconnectMs = 0;
