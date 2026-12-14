@@ -104,3 +104,25 @@ test('missing SDK leaves a visible failure and prevents starting', async ({ page
   await expect(page.locator('#authStatusTop')).toContainText('Connection failed');
   await expect(page.locator('#startButton')).toBeDisabled();
 });
+
+test('solo releases keyboard and touch input on blur and hiding', async ({ page }) => {
+  await page.goto('/solo.html?name=Harel');
+  await page.evaluate(async () => {
+    const { InputHandler } = await import('./input.js');
+    const handler = new InputHandler({ paused: false });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    if (!handler.keys.includes('ArrowRight')) throw Error('Key not pressed');
+    window.dispatchEvent(new Event('blur'));
+    if (handler.keys.length) throw Error('Blur left keys pressed');
+    const button = document.querySelector('[data-key="ArrowUp"]');
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+    if (!handler.releaseTimers.size) throw Error('Expected a pending touch release');
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    if (handler.keys.length || handler.releaseTimers.size || document.querySelector('.is-pressed')) {
+      throw Error('Hidden page left input active');
+    }
+    delete document.hidden;
+  });
+});

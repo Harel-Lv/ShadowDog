@@ -144,6 +144,9 @@ element('copy').addEventListener('click', async () => {
 function describeState() {
   const state = game.state;
   if (session.transportLost || session.waitingForHost) return 'Connection interrupted — waiting for the host. Your progress is saved.';
+  if (state.phase === 'racing' && state.players.some((player) => !player.connected)) {
+    return `Race paused · Waiting for reconnection (${Math.ceil((10000 - (state.disconnectMs ?? 0)) / 1000)} s)`;
+  }
   if (state.phase === 'finished') return `Round ${state.round} complete`;
   if (!state.players.some((player) => player.id === session.localId)) return 'A race is in progress. You can join the next round.';
   if (state.phase === 'waiting') return session.roster.length < 2 ? 'Share this room code with a friend. Waiting for another runner…' : 'Both players: press Ready to race.';

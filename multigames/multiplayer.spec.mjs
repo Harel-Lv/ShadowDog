@@ -77,7 +77,10 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect(game(b).locator('#connection')).toContainText('Host', { timeout: 15_000 });
   await expect(game(b).locator('#debug')).toHaveAttribute('data-migrations', '1');
   await expect(game(b).locator('#debug')).toHaveAttribute('data-round', round);
-  await expect.poll(() => distance(b, 'runner-b')).toBeGreaterThan(before + 2);
+  await expect(game(b).locator('#status')).toContainText('Race paused');
+  const pausedDistance = await distance(b, 'runner-b');
+  await b.waitForTimeout(300);
+  expect(await distance(b, 'runner-b')).toBe(pausedDistance);
   await expect(game(b).locator('[data-player-id="runner-a"]')).toContainText('Disconnected');
   const returning = await contextA.newPage();
   returning.on('pageerror', (error) => errors.push(error.message));

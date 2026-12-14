@@ -111,10 +111,12 @@ export class RaceStandings {
     this.stopCelebration = winner ? celebrate(document.getElementById('victory'), winner.skin) : null;
     if (winner) {
       const runner = `${winner.name} (${skinName(winner)})`;
-      this.reason.textContent = state.reason === 'finish' ?
+      this.reason.textContent = state.reason === 'disconnect' ?
+        `${runner} wins because the opponent did not reconnect within 10 seconds.` : state.reason === 'finish' ?
         `${runner} crossed the ${FIELD.target} m finish line first.` : `${runner} was the last runner alive.`;
     } else {
-      this.reason.textContent = state.reason === 'finish' ?
+      this.reason.textContent = state.reason === 'disconnect' ?
+        'The round ended because both runners disconnected.' : state.reason === 'finish' ?
         'Both runners crossed the finish line at the same time.' : 'Both runners were eliminated at the same time.';
     }
     this.distances.replaceChildren(...players.map((player) => {

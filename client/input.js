@@ -5,6 +5,17 @@ export class InputHandler {
         this.releaseTimers = new Map();
         const gameplayKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']);
         const touchControls = document.getElementById('touchControls');
+        const clearInput = () => {
+            this.keys.length = 0;
+            for (const timer of this.releaseTimers.values()) clearTimeout(timer);
+            this.releaseTimers.clear();
+            touchControls?.querySelectorAll('[data-key]').forEach((button) => button.classList.remove('is-pressed'));
+        };
+        window.addEventListener('blur', clearInput);
+        window.addEventListener('pagehide', clearInput);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) clearInput();
+        });
         const supportsPointerEvents = typeof window.PointerEvent !== 'undefined';
         const isTypingTarget = (target) => {
             if (!target) return false;

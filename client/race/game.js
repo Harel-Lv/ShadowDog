@@ -16,7 +16,7 @@ const controlKeys = { brake: 'ArrowLeft', run: 'ArrowRight', jump: 'ArrowUp', di
 export class RaceGame {
   constructor(seed = 1) {
     this.state = {
-      version: 2, round: 1, seed: seed >>> 0, phase: 'waiting', tick: 0,
+      disconnectMs: 0, version: 2, round: 1, seed: seed >>> 0, phase: 'waiting', tick: 0,
       countdownMs: 3000, elapsedMs: 0, players: [], winners: [], reason: '',
     };
     this.worlds = new Map();
@@ -38,6 +38,11 @@ export class RaceGame {
     for (const player of this.state.players) {
       player.connected = ids.has(player.id);
       if (!player.connected && this.state.phase === 'waiting') player.ready = false;
+    }
+    const hasNewOpponent = this.state.players.length > 0 && roster.slice(0, FIELD.maxPlayers).some(
+      (player) => !this.state.players.some((existing) => existing.id === player.id));
+    if (hasNewOpponent && this.state.phase === 'waiting') {
+      for (const player of this.state.players) { player.wins = 0; player.ready = false; }
     }
     for (const player of roster.slice(0, FIELD.maxPlayers)) {
       const existing = this.state.players.find((entry) => entry.id === player.id);
@@ -87,10 +92,11 @@ export class RaceGame {
     const next = new RaceGame((previous.seed + 1) >>> 0);
     next.state.round = previous.round + 1;
     const completed = Boolean(seriesWinner(previous));
-    next.state.players = previous.players.filter((player) => player.connected).map((player) => {
+    next.state.players = previous.players.map((player) => {
       const fresh = next.addRunner(player, player.slot);
       fresh.wins = completed ? 0 : player.wins;
       fresh.skin = player.skin;
+      fresh.connected = player.connected;
       return fresh;
     });
     this.state = next.state;
@@ -123,6 +129,14 @@ export class RaceGame {
       return;
     }
     if (state.phase !== 'racing') return;
+    if (state.players.some((player) => !player.connected)) {
+      state.disconnectMs = Math.min(10000, (state.disconnectMs ?? 0) + STEP);
+      if (state.disconnectMs >= 10000) {
+        this.finish(state.players.filter((player) => player.connected && player.lives > 0).map((player) => player.id), 'disconnect');
+      }
+      return;
+    }
+    state.disconnectMs = 0;
     state.elapsedMs += STEP;
     const finishers = [];
     for (const player of state.players) {
@@ -180,7 +194,8 @@ function validSnapshot(state) {
       !['waiting', 'countdown', 'racing', 'finished'].includes(state.phase) ||
       !finite(state.countdownMs, 0, 3000) || !finite(state.elapsedMs, 0, Number.MAX_SAFE_INTEGER) ||
       !Array.isArray(state.players) || state.players.length > 2 || !Array.isArray(state.winners) ||
-      !['', 'finish', 'survival'].includes(state.reason)) return false;
+      !['', 'finish', 'survival', 'disconnect'].includes(state.reason)) return false;
+  if (state.disconnectMs !== undefined && !finite(state.disconnectMs, 0, 10000)) return false;
   const ids = new Set();
   const slots = new Set();
   for (const player of state.players) {

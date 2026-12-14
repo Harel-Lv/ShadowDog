@@ -193,3 +193,38 @@ test('best of three awards only sole wins and resets scores after the series', (
   restored.newRound();
   assert.deepEqual(restored.state.players.map(p => p.wins), [0, 0]);
 });
+
+test('disconnect pauses simulation, reconnect resumes and timeout cannot award an absent player', () => {
+  const game = racingGame();
+  game.step({ a: { run: true } });
+  game.markLeft('b');
+  const distance = game.state.players[0].distance;
+  for (let i = 0; i < 120; i++) game.step({ a: { run: true } });
+  assert.equal(game.state.players[0].distance, distance);
+  const promoted = new RaceGame();
+  assert.equal(promoted.applySnapshot(game.snapshot()), true);
+  assert.equal(promoted.state.disconnectMs, game.state.disconnectMs);
+  game.setRoster(roster);
+  game.step();
+  assert.equal(game.state.disconnectMs, 0);
+  assert.ok(game.state.players[0].distance > distance);
+  game.markLeft('b');
+  for (let i = 0; i < 601; i++) game.step();
+  assert.deepEqual(game.state.winners, ['a']);
+  assert.equal(game.state.reason, 'disconnect');
+  assert.deepEqual(game.state.players.map(player => player.wins), [1, 0]);
+});
+
+test('a new opponent resets series scores while a returning opponent preserves them', () => {
+  for (const dropBeforeRound of [true, false]) {
+    const game = racingGame();
+    game.finish(['a'], 'finish');
+    if (dropBeforeRound) game.markLeft('b');
+    game.newRound();
+    game.setRoster([roster[0]]);
+    game.setRoster(roster);
+    assert.equal(game.state.players[0].wins, 1);
+    game.setRoster([roster[0], { id: 'c', name: 'New' }]);
+    assert.deepEqual(game.state.players.map(player => player.wins), [0, 0]);
+  }
+});
