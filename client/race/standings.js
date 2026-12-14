@@ -1,6 +1,9 @@
+import { skins } from '../skins.js';
+import { PLAYER_CONFIG } from '../player.js';
 import { FIELD } from './game.js';
 
 const playerLabel = (player, localId) => player.name + (player.id === localId ? ' (YOU)' : '');
+const skinName = (player) => skins.find(({ id }) => id === player.skin)?.name;
 const distance = (player) => Math.floor(player.distance);
 
 export class RaceStandings {
@@ -32,18 +35,21 @@ export class RaceStandings {
     track.setAttribute('role', 'meter');
     track.setAttribute('aria-valuemin', '0');
     track.setAttribute('aria-valuemax', String(FIELD.target));
-    const marker = document.createElement('span');
+    const marker = document.createElement('canvas');
+    marker.width = 40;
+    marker.height = 37;
+    marker.setAttribute('aria-hidden', 'true');
     marker.className = 'progress-marker';
     track.append(marker);
     row.append(label, track);
     this.progressRows.append(row);
-    return { row, label, track };
+    return { row, label, track, marker, skin: null };
   }
 
   update(state, localId) {
     const players = [...state.players].sort((a, b) => Number(b.id === localId) - Number(a.id === localId));
-    this.progress.hidden = players.length < 2 || !['countdown', 'racing'].includes(state.phase);
-    if (!this.progress.hidden) this.updateProgress(players, localId);
+    this.progress.hidden = players.length < 2 || !['countdown', 'racing', 'finished'].includes(state.phase);
+    if (!this.progress.hidden) this.updateProgress(players, localId, state.phase);
     if (state.phase === 'finished' && this.resultRound !== state.round) {
       this.resultRound = state.round;
       this.showResult(state, players, localId);
@@ -53,24 +59,36 @@ export class RaceStandings {
     return !this.result.hidden;
   }
 
-  updateProgress(players, localId) {
+  updateProgress(players, localId, phase) {
     const [first, second] = players;
     const gap = distance(first) - distance(second);
     const leader = gap > 0 ? first : second;
-    const lead = gap === 0 ? 'Neck and neck' : leader.id === localId ?
+    const lead = phase === 'finished' ? 'Final positions' : gap === 0 ? 'Neck and neck' : leader.id === localId ?
       `You lead by ${Math.abs(gap)} m` : `${leader.name} leads by ${Math.abs(gap)} m`;
     if (this.lead.textContent !== lead) this.lead.textContent = lead;
     players.forEach((player, index) => {
-      const { row, label, track } = this.rows[index];
+      const entry = this.rows[index];
+      const { row, label, track, marker } = entry;
       const name = playerLabel(player, localId);
       const meters = distance(player);
-      const text = `${name} · ${meters} m`;
+      const text = `${name} · ${meters} m${player.lives === 0 ? ' · Out' : ''}`;
       if (label.textContent !== text) {
         label.textContent = text;
         track.setAttribute('aria-label', name);
         track.setAttribute('aria-valuenow', String(meters));
+        track.setAttribute('aria-valuetext', `${meters} m`);
       }
       row.dataset.slot = player.slot;
+      row.classList.toggle('eliminated', player.lives === 0);
+      if (player.lives === 0) track.setAttribute('aria-valuetext', `${meters} m, eliminated`);
+      const image = document.getElementById(player.skin);
+      if (entry.skin !== player.skin && image?.naturalWidth) {
+        const { width, height } = PLAYER_CONFIG;
+        const ctx = marker.getContext('2d');
+        ctx.clearRect(0, 0, marker.width, marker.height);
+        ctx.drawImage(image, 0, 5 * height, width, height, 0, 0, marker.width, marker.height);
+        entry.skin = player.skin;
+      }
       track.style.setProperty('--progress', `${player.distance / FIELD.target * 100}%`);
     });
   }
@@ -79,8 +97,9 @@ export class RaceStandings {
     const winner = state.winners.length === 1 && players.find(({ id }) => id === state.winners[0]);
     this.title.textContent = winner ? (winner.id === localId ? 'You win!' : `${winner.name} wins!`) : 'Draw';
     if (winner) {
+      const runner = `${winner.name} (${skinName(winner)})`;
       this.reason.textContent = state.reason === 'finish' ?
-        `${winner.name} crossed the ${FIELD.target} m finish line first.` : `${winner.name} was the last runner alive.`;
+        `${runner} crossed the ${FIELD.target} m finish line first.` : `${runner} was the last runner alive.`;
     } else {
       this.reason.textContent = state.reason === 'finish' ?
         'Both runners crossed the finish line at the same time.' : 'Both runners were eliminated at the same time.';
@@ -89,7 +108,8 @@ export class RaceStandings {
       const row = document.createElement('div');
       row.dataset.slot = player.slot;
       const name = document.createElement('dt');
-      name.textContent = playerLabel(player, localId);
+      name.textContent = `${playerLabel(player, localId)} · ${skinName(player)}`;
+      if (state.winners.includes(player.id)) row.dataset.winner = 'true';
       const meters = document.createElement('dd');
       meters.textContent = `${distance(player)} m`;
       row.append(name, meters);

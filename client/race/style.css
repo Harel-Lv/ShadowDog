@@ -64,22 +64,33 @@ input { width: 125px; padding: 10px; border: 1px solid #3b566b; border-radius: 8
 .progress-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .progress-heading h2 { font-size: 16px; overflow-wrap: anywhere; }
 .progress-heading > span { flex: none; font-size: 14px; color: #b7c9da; }
-#progress-runners { display: grid; grid-template-columns: minmax(0, 200px) 1fr; align-items: center; gap: 6px 12px; margin-top: 7px; }
+#progress-runners {
+  display: grid; grid-template-columns: minmax(0, 180px) 1fr; align-items: center;
+  gap: 2px 14px; margin-top: 6px; padding: 4px 20px 4px 10px;
+  border-radius: 8px; background: #08131e;
+}
 .progress-row { display: contents; --runner-color: #52ead2; }
 .progress-row[data-slot="1"] { --runner-color: #ffbf6b; }
-.progress-row > span { color: var(--runner-color); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.progress-track {
-  position: relative; height: 8px; margin-inline: 6px; border-radius: 4px;
+.progress-row > span { color: var(--runner-color); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress-track { position: relative; height: 34px; margin-inline-start: 12px; border-right: 2px dashed #a5b6c6; }
+.progress-track::before {
+  content: ""; position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; border-radius: 2px;
   background: linear-gradient(to right, var(--runner-color) var(--progress), #294052 var(--progress));
 }
-.progress-track::after { content: ""; position: absolute; right: 0; top: -3px; width: 2px; height: 14px; background: #c5d2dd; }
-.progress-marker { position: absolute; z-index: 1; left: var(--progress); top: 50%; width: 12px; height: 12px; border: 2px solid #0d1925; border-radius: 50%; background: var(--runner-color); transform: translate(-50%, -50%); }
+.progress-marker {
+  position: absolute; left: var(--progress); top: 50%; width: 30px; height: 30px;
+  border: 2px solid var(--runner-color); border-radius: 50%; background: #d4e2ed;
+  transform: translate(-50%, -50%);
+}
+.eliminated .progress-marker { filter: grayscale(1); opacity: .7; }
+.eliminated > span { text-decoration: line-through; }
 #race-result { margin: 6px 0 14px; }
 #result-title { font-size: clamp(24px, 5vw, 36px); overflow-wrap: anywhere; }
 #result-reason { margin-top: 4px; overflow-wrap: anywhere; }
 #result-distances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; max-width: 500px; }
 #result-distances > div { padding: 8px 12px; border-left: 3px solid #52ead2; background: #11202e; border-radius: 5px; overflow-wrap: anywhere; }
 #result-distances > div[data-slot="1"] { border-color: #ffbf6b; }
+#result-distances > div[data-winner="true"] { background: #19343e; }
 #result-distances dt { font-size: 14px; color: #b7c9da; }
 #result-distances dd { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #ready.rematch { min-height: 44px; }

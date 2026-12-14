@@ -159,7 +159,7 @@ function updateInterface() {
   const ready = element('ready');
   ready.disabled = busy || session.transportLost || session.waitingForHost ||
     (!canRematch && (!local || state.phase !== 'waiting')) || waiting;
-  const readyLabel = waiting ? 'Ready — waiting for opponent' : showingResult ? 'Ready for rematch' : 'Ready to race';
+  const readyLabel = waiting ? 'Ready — waiting for opponent' : showingResult ? 'Play again' : 'Ready to race';
   if (ready.textContent !== readyLabel) ready.textContent = readyLabel;
   ready.classList.toggle('rematch', showingResult);
   const debug = element('debug');

@@ -1,7 +1,7 @@
 import { Sitting, Running, Jumping, Falling, Rolling, Diving, Hit } from "./PlayerStates.js";
 import { Collision } from "./Collision.js";
 
-const PLAYER_CONFIG = {
+export const PLAYER_CONFIG = {
   width: 100,
   height: 91.3,
   weight: 1,

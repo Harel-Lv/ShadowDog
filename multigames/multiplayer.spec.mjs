@@ -66,6 +66,9 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect.poll(async () => Math.abs(await distance(a, 'runner-a') - await distance(b, 'runner-a'))).toBeLessThan(3);
   await expect(game(a).locator('#race-lead')).toHaveText(/Friend leads by \d+ m/);
   await expect(game(b).locator('#race-lead')).toHaveText(/You lead by \d+ m/);
+  const markers = await game(a).locator('.progress-marker').evaluateAll((canvases) =>
+    canvases.map((canvas) => canvas.toDataURL()));
+  expect(new Set(markers).size).toBe(2);
   await expect(game(a).getByRole('meter', { name: 'Friend', exact: true })).toHaveAttribute('aria-valuemax', '250');
   await a.screenshot({ path: '/tmp/shadowdog-race-preview.png', fullPage: true });
   const before = await distance(b, 'runner-b');
@@ -122,18 +125,19 @@ test('survival results show both final distances and stay visible while waiting 
     await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible({ timeout: 40_000 });
     await expect(peer.getByRole('heading', { name: 'Harel wins!' })).toBeVisible();
     for (const frame of [host, peer]) {
-      await expect(frame.locator('#result-reason')).toHaveText('Harel was the last runner alive.');
+      await expect(frame.locator('#result-reason')).toHaveText('Harel (Shadow Dog) was the last runner alive.');
       await expect(frame.locator('#result-distances dd')).toHaveCount(2);
-      await expect(frame.locator('#race-progress')).toBeHidden();
+      await expect(frame.locator('#race-lead')).toHaveText('Final positions');
+      await expect(frame.locator('.progress-row.eliminated')).toHaveCount(1);
     }
     const finalDistances = await host.locator('#result-distances dd').allTextContents();
     expect(await peer.locator('#result-distances dd').allTextContents()).toEqual([...finalDistances].reverse());
     await a.screenshot({ path: '/tmp/shadowdog-race-results.png', fullPage: true });
-    await host.getByRole('button', { name: 'Ready for rematch' }).click();
+    await host.getByRole('button', { name: 'Play again' }).click();
     await expect(host.getByRole('button', { name: 'Ready — waiting for opponent' })).toBeDisabled();
     await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible();
     await expect(host.locator('#result-distances dd')).toHaveText(finalDistances);
-    await peer.getByRole('button', { name: 'Ready for rematch' }).click();
+    await peer.getByRole('button', { name: 'Play again' }).click();
     await expect(peer.locator('#debug')).toHaveAttribute('data-round', '2');
     await expect(peer.locator('#race-result')).toBeHidden();
     await expect(peer.locator('#race-progress')).toBeVisible();
