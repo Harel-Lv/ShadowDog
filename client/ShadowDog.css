@@ -867,3 +867,35 @@ body {
 
 
 
+
+#skins {
+  border: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 370px);
+  min-width: 0;
+  margin: 12px auto;
+}
+#skins legend { text-align: center; font: 600 14px system-ui; margin-bottom: 8px; }
+#skins button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 4px 4px 7px;
+  background: #13202c;
+  border: 2px solid #365065;
+  border-radius: 10px;
+  color: #e8f2fa;
+  font: 600 13px system-ui;
+  cursor: pointer;
+}
+#skins canvas { width: 100%; max-width: 100px; height: auto; background: linear-gradient(#98afc0, #e9e1d9); border-radius: 6px; }
+#skins button[aria-pressed="true"] { border-color: #52ead2; color: #52ead2; background: #133839; }
+#skins button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+#skins:disabled button { cursor: default; }
+.race-active #skins { display: none; }
+#preGameScreen { overflow-y: auto; }
+#preGameScreen .menuCard { margin-block: auto; }

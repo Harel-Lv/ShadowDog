@@ -1,3 +1,4 @@
+import { validSkin } from '../skins.js';
 import { VIEWPORT, DIFFICULTY_SETTINGS } from '../runner-world.js';
 import { createWorld, captureWorld, restoreWorld, validWorld } from './world.js';
 
@@ -23,6 +24,7 @@ export class RaceGame {
     this.worlds.set(player.id, world);
     return {
       id: player.id, name: String(player.name || 'Player').slice(0, 32), slot,
+      skin: slot === 0 ? 'player' : 'player-silver',
       connected: true, ready: false, distance: 0, lives: 5, score: 0, wins: 0,
       action: 'sit', world: captureWorld(world),
     };
@@ -56,6 +58,12 @@ export class RaceGame {
     if (player) { player.connected = false; player.ready = false; }
   }
 
+  selectSkin(id, skin) {
+    const player = this.state.players.find((entry) => entry.id === id && entry.connected);
+    if (this.state.phase !== 'waiting' || !player || player.ready || !validSkin(skin)) return;
+    player.skin = skin;
+  }
+
   ready(id) {
     const player = this.state.players.find((entry) => entry.id === id && entry.connected);
     if (player && this.state.phase === 'waiting') player.ready = true;
@@ -77,6 +85,7 @@ export class RaceGame {
     next.state.players = previous.players.filter((player) => player.connected).map((player) => {
       const fresh = next.addRunner(player, player.slot);
       fresh.wins = player.wins;
+      fresh.skin = player.skin;
       return fresh;
     });
     this.state = next.state;
@@ -167,7 +176,7 @@ function validSnapshot(state) {
   const ids = new Set();
   const slots = new Set();
   for (const player of state.players) {
-    if (!player || typeof player.id !== 'string' || player.id.length > 128 || ids.has(player.id) ||
+    if (!player || !validSkin(player.skin) || typeof player.id !== 'string' || player.id.length > 128 || ids.has(player.id) ||
         typeof player.name !== 'string' || player.name.length > 32 || ![0, 1].includes(player.slot) || slots.has(player.slot) ||
         typeof player.connected !== 'boolean' || typeof player.ready !== 'boolean' ||
         !finite(player.distance, 0, FIELD.target) ||

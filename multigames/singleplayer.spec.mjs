@@ -16,6 +16,8 @@ test('real SDK boots standalone, completes a game, saves a local best and reload
   const images = await page.locator('img').evaluateAll((elements) => elements.every((img) => img.complete && img.naturalWidth > 0));
   expect(images).toBe(true);
   await page.locator('#startButton').click();
+  await page.getByRole('button', { name: 'Shadow Cat' }).click();
+  await expect(page.locator('#skins [data-skin="player-cat"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('input[value="easy"]').check();
   await page.locator('#confirmStart').click();
   await page.keyboard.down('ArrowRight');

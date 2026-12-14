@@ -158,3 +158,21 @@ test('reliable readiness and snapshots carry race completion and a clean rematch
   assert.equal(peerGame.state.phase, 'racing'); assert.equal(peerGame.state.players[0].wins, 1);
   assert.ok(peerGame.state.players.every((player) => player.distance < 20));
 });
+
+test('skin choices are validated, locked on ready and persist through snapshots and rematches', () => {
+  const game = new RaceGame();
+  game.setRoster(roster);
+  game.selectSkin('a', 'player-cat');
+  game.selectSkin('b', 'invalid');
+  game.ready('a');
+  game.selectSkin('a', 'player-silver');
+  assert.deepEqual(game.state.players.map((player) => player.skin), ['player-cat', 'player-silver']);
+  const other = new RaceGame();
+  assert.equal(other.applySnapshot(game.snapshot()), true);
+  other.finish(['a'], 'finish');
+  other.newRound();
+  assert.equal(other.state.players[0].skin, 'player-cat');
+  const bad = other.snapshot();
+  bad.players[0].skin = 'invalid';
+  assert.equal(game.applySnapshot(bad), false);
+});

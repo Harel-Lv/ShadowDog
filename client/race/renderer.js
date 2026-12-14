@@ -16,6 +16,7 @@ export class RaceRenderer {
     const ctx = this.context;
     ctx.clearRect(0, 0, FIELD.width, FIELD.height);
     if (!world) return;
+    world.player.image = world.image(runner.skin);
     if (this.previousWorld !== world || this.previousRound !== round) {
       this.previousWorld = world;
       this.previousRound = round;

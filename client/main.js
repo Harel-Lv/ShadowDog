@@ -1,3 +1,4 @@
+import { skinPicker, validSkin } from './skins.js';
 import { RunnerWorld, VIEWPORT, applyDifficulty, DIFFICULTY_SETTINGS } from './runner-world.js';
 import { browserStorage, connectSingleplayer } from './platform.js';
 import { InputHandler } from "./input.js";
@@ -62,6 +63,14 @@ window.addEventListener('load', async () => {
         const mainMenu = document.getElementById('mainMenu');
         const preGameScreen = document.getElementById('preGameScreen');
         const touchControls = document.getElementById('touchControls');
+        const savedSkin = browserStorage.getItem('shadowdog_skin');
+        let soloSkin = validSkin(savedSkin) ? savedSkin : 'player';
+        const updateSkin = skinPicker((id) => {
+            soloSkin = id;
+            browserStorage.setItem('shadowdog_skin', id);
+            updateSkin(id);
+        });
+        updateSkin(soloSkin);
         const confirmStart = document.getElementById('confirmStart');
         const cancelStart = document.getElementById('cancelStart');
         let selectedDifficulty = 'normal';
@@ -979,7 +988,7 @@ window.addEventListener('load', async () => {
             preGameScreen.style.display = 'none';
             canvas.style.display = 'block';
             if (shareScoreBtn) shareScoreBtn.style.display = 'none';
-            game = new RunnerWorld(canvas.width, canvas.height, { audio });
+            game = new RunnerWorld(canvas.width, canvas.height, { audio, playerImage: soloSkin });
             game.input = new InputHandler(game);
             audio.ensureStarted();
             audio.startBgm();

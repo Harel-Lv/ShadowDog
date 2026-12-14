@@ -19,8 +19,9 @@
       <p id="result-reason"></p>
       <dl id="result-distances"></dl>
     </section>
+    <fieldset id="skins"><legend>Choose your runner</legend></fieldset>
     <button id="ready" disabled>Ready to race</button>
-    <p id="race-rules">Hard difficulty · First to the 250 m finish or last dog alive wins.</p>
+    <p id="race-rules">Hard difficulty · First to the 250 m finish or last runner alive wins.</p>
   </section>
   <section id="race-progress" aria-labelledby="race-lead" hidden>
     <div class="progress-heading"><h2 id="race-lead"></h2><span id="race-finish-label"></span></div>
@@ -42,7 +43,8 @@
   <p>← / →: Run and move · ↑ / Space: Jump · Enter: Roll · ↓: Sit or dive · I: Connection details</p>
   <pre id="debug" hidden></pre>
   <div class="touch" aria-label="Touch controls"><button data-action="brake" aria-label="Move left">Left</button><button data-action="run" aria-label="Move right">Right</button><button data-action="dive" aria-label="Sit or dive">Sit/Dive</button><button data-action="jump" aria-label="Jump">Jump</button><button data-action="roll" aria-label="Roll">Roll</button></div>
-  <div class="assets"><img id="player" src="assets/tool_image/player (1).png">
+  <div class="assets"><img id="player-cat" hidden src="assets/tool_image/player-cat.png">
+    <img id="player" src="assets/tool_image/player (1).png">
     <img id="player-silver" src="assets/tool_image/player-silver.png">
 <img id="layer1" src="assets/background_image/layer-1.png">
 <img id="layer2" src="assets/background_image/layer-2.png">

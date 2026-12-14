@@ -80,10 +80,10 @@ export class RaceStandings {
     this.title.textContent = winner ? (winner.id === localId ? 'You win!' : `${winner.name} wins!`) : 'Draw';
     if (winner) {
       this.reason.textContent = state.reason === 'finish' ?
-        `${winner.name} crossed the ${FIELD.target} m finish line first.` : `${winner.name} was the last dog alive.`;
+        `${winner.name} crossed the ${FIELD.target} m finish line first.` : `${winner.name} was the last runner alive.`;
     } else {
       this.reason.textContent = state.reason === 'finish' ?
-        'Both dogs crossed the finish line at the same time.' : 'Both dogs were eliminated at the same time.';
+        'Both runners crossed the finish line at the same time.' : 'Both runners were eliminated at the same time.';
     }
     this.distances.replaceChildren(...players.map((player) => {
       const row = document.createElement('div');

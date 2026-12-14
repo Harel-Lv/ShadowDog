@@ -1,3 +1,4 @@
+import { validSkin } from '../skins.js';
 import { FIELD } from './game.js';
 
 const emptyInput = () => ({ jump: false, roll: false, dive: false, run: false, brake: false });
@@ -30,11 +31,16 @@ export class RaceSession {
     this.sinceReady = 1000;
     this.sinceInput = 1000;
     this.pendingReady = false;
+    this.selectedSkin = null;
+    this.sinceSkin = 0;
     this.stop = [];
     this.refreshContext();
     this.stop.push(sdk.onPacket((packet, sender) => this.receive(packet, sender)));
     this.stop.push(sdk.onEvent('RACE_STATE', (packet, sender) => this.acceptState(packet, sender)));
-    this.stop.push(sdk.onEvent('RACE_READY', (data, sender) => this.handleReady(sender, data?.round)));
+    this.stop.push(sdk.onEvent('RACE_READY', (data, sender) => this.handleReady(sender, data?.round, data?.skin)));
+    this.stop.push(sdk.onEvent('RACE_SKIN', (data, sender) => {
+      if (this.isHost && data?.round === this.game.state.round) this.game.selectSkin(sender, data.skin);
+    }));
     this.stop.push(sdk.onLobbyUpdated(() => this.refreshContext()));
     this.stop.push(sdk.onPlayerJoined(() => this.refreshContext()));
     this.stop.push(sdk.onPlayerLeft(() => this.refreshContext()));
@@ -70,10 +76,17 @@ export class RaceSession {
     if (this.isHost) this.game.setRoster(this.roster);
   }
 
-  handleReady(sender, round) {
+  selectSkin(skin) {
+    if (!validSkin(skin) || this.pendingReady || !['waiting', 'finished'].includes(this.game.state.phase)) return;
+    this.selectedSkin = skin;
+    this.sinceSkin = 500;
+  }
+
+  handleReady(sender, round, skin) {
     if (this.closed || !this.isHost || !this.roster.some((player) => player.id === sender) || round !== this.game.state.round) return;
     if (this.game.state.phase === 'finished') this.game.newRound();
     this.game.setRoster(this.roster);
+    this.game.selectSkin(sender, skin);
     this.game.ready(sender);
     const started = this.game.beginIfReady();
     this.sinceReliable = 1000;
@@ -127,11 +140,18 @@ export class RaceSession {
     this.sincePacket += dt;
     this.sinceReliable += dt;
     const local = this.game.state.players.find((player) => player.id === this.localId);
+    this.sinceSkin += dt;
+    if (!this.transportLost && local && !local.ready && this.game.state.phase === 'waiting' &&
+        this.selectedSkin && local.skin !== this.selectedSkin && this.sinceSkin >= 500) {
+      this.sinceSkin = 0;
+      if (this.isHost) this.game.selectSkin(this.localId, this.selectedSkin);
+      else this.sdk.sendEvent('RACE_SKIN', { round: this.game.state.round, skin: this.selectedSkin });
+    }
     if (this.pendingReady && local?.ready && this.game.state.phase !== 'finished') this.pendingReady = false;
     if (this.pendingReady && !this.transportLost && this.sinceReady >= 350) {
       this.sinceReady = 0;
-      if (this.isHost) this.handleReady(this.localId, this.game.state.round);
-      else this.sdk.sendEvent('RACE_READY', { round: this.game.state.round });
+      if (this.isHost) this.handleReady(this.localId, this.game.state.round, this.selectedSkin);
+      else this.sdk.sendEvent('RACE_READY', { round: this.game.state.round, skin: this.selectedSkin });
     }
     if (this.transportLost) return;
     const value = normalizeInput(input);

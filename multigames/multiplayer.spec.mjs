@@ -25,6 +25,9 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect(game(b).locator('#players .runner-card')).toHaveCount(2, { timeout: 15_000 });
   await expect(game(a).locator('#connection')).toContainText('2/2');
   await expect(game(b).locator('#connection')).toContainText('Peer');
+  await game(b).getByRole('button', { name: 'Shadow Cat' }).click();
+  await expect(game(a).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
+  await expect(game(b).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
   await game(a).locator('#ready').click();
   await expect(game(b).locator('[data-player-id="runner-a"]')).toHaveAttribute('data-ready', 'true');
   await game(b).locator('#ready').click();
@@ -79,6 +82,7 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await expect(game(returning).locator('#debug')).toHaveAttribute('data-round', round);
   expect(await distance(returning, 'runner-a')).toBeGreaterThan(2);
   await expect(game(b).locator('[data-player-id="runner-a"]')).not.toContainText('Disconnected');
+  await expect(game(returning).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
   await returning.setViewportSize({ width: 390, height: 844 });
   const narrow = game(returning);
   const localBox = await narrow.locator('#race').boundingBox();
@@ -115,7 +119,7 @@ test('survival results show both final distances and stay visible while waiting 
     await expect(host.getByRole('heading', { name: 'You win!' })).toBeVisible({ timeout: 40_000 });
     await expect(peer.getByRole('heading', { name: 'Harel wins!' })).toBeVisible();
     for (const frame of [host, peer]) {
-      await expect(frame.locator('#result-reason')).toHaveText('Harel was the last dog alive.');
+      await expect(frame.locator('#result-reason')).toHaveText('Harel was the last runner alive.');
       await expect(frame.locator('#result-distances dd')).toHaveCount(2);
       await expect(frame.locator('#race-progress')).toBeHidden();
     }

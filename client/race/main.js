@@ -1,3 +1,4 @@
+import { skinPicker, skins } from '../skins.js';
 import { GameAudio } from '../audio.js';
 import { browserStorage } from '../platform.js';
 import { FIELD, RaceGame } from './game.js';
@@ -31,6 +32,11 @@ function keepTap(action) {
 }
 const keyActions = { ArrowUp: 'jump', Space: 'jump', Enter: 'roll', ArrowDown: 'dive', ArrowLeft: 'brake', ArrowRight: 'run' };
 let session = null;
+const updateSkin = skinPicker((id) => {
+  session?.selectSkin(id);
+  browserStorage.setItem('shadowdog_skin', id);
+});
+updateSkin(null, true);
 let busy = false;
 let closed = false;
 let stopAudio = null;
@@ -102,6 +108,7 @@ async function connect(room) {
     if (context.players.length > 2 || !context.lobby) throw new Error('A two-player MultiGames room is required.');
     game.applySnapshot(new RaceGame(0x5ad0d09).snapshot());
     session = new RaceSession(sdk, game);
+    session.selectSkin(browserStorage.getItem('shadowdog_skin'));
     lastLocal = null; lastPhase = null; lastRoundAudio = null;
     element('room').textContent = context.roomCode;
     element('copy').textContent = 'Copy room code';
@@ -147,6 +154,8 @@ function updateInterface() {
   element('race-rules').hidden = showingResult;
   const canRematch = state.phase === 'finished' && session.roster.some(({ id }) => id === session.localId);
   const waiting = session.pendingReady || (local?.ready && state.phase === 'waiting');
+  const locked = waiting || !local || !['waiting', 'finished'].includes(state.phase);
+  updateSkin(session.selectedSkin ?? local?.skin, locked);
   const ready = element('ready');
   ready.disabled = busy || session.transportLost || session.waitingForHost ||
     (!canRematch && (!local || state.phase !== 'waiting')) || waiting;
@@ -183,14 +192,15 @@ function updateRunnerView(view, player) {
     return;
   }
   const distance = Math.floor(player.distance);
-  const signature = JSON.stringify([player.id, player.slot, player.name, player.ready, player.connected, distance, player.lives, player.wins]);
+  const signature = JSON.stringify([player.id, player.slot, player.skin, player.name, player.ready, player.connected, distance, player.lives, player.wins]);
   if (signature === view.signature) return;
   view.signature = signature;
   card.dataset.playerId = player.id;
   card.dataset.slot = player.slot;
+  card.dataset.skin = player.skin;
   card.dataset.distance = String(distance);
   card.dataset.ready = String(player.ready);
-  card.querySelector('strong').textContent = player.name + (isLocal ? ' (YOU)' : ' · Opponent');
+  card.querySelector('strong').textContent = player.name + (isLocal ? ' (YOU)' : ' · Opponent') + ' · ' + skins.find(({ id }) => id === player.skin).name;
   const status = !player.connected ? 'Disconnected' : player.lives === 0 ? 'Eliminated' : player.ready ? 'Ready' : 'Not ready';
   card.querySelector('span').textContent = `${distance} m · ${player.lives} lives · ${player.wins} wins · ${status}`;
 }
