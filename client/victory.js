@@ -5,6 +5,7 @@ const colors = {
   player: '#ffda72',
   'player-silver': '#d8f7ff',
   'player-cat': '#69ffdd',
+  'player-tiger': '#ff961c',
   'player-fox': '#ffb62d',
 };
 
@@ -41,7 +42,26 @@ function paint(ctx, skin, elapsed) {
   const sprite = (row, frame, rise = 0, x = 40) =>
     ctx.drawImage(image, frame * width, row * height, width, height, x, 40 - rise, width, height);
 
-  if (skin === 'player-fox') {
+  if (skin === 'player-tiger') {
+    // Raise the muzzle for a roar, then let the rings dissipate.
+    if (elapsed < 1440) sprite(8, Math.floor(elapsed / 120));
+    else sprite(0, Math.floor((elapsed - 1440) / 105) % 7);
+    ctx.lineCap = 'round';
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 6;
+    for (const delay of [520, 700, 880]) {
+      const progress = (elapsed - delay) / 760;
+      if (progress < 0 || progress >= 1) continue;
+      ctx.globalAlpha = 1 - progress;
+      ctx.lineWidth = 4 - 2 * progress;
+      ctx.beginPath();
+      ctx.arc(122, 70, 7 + 45 * progress, -1.28, 0.24);
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        sparkle(ctx, 72 + i * 18, 46 - progress * (23 + 6 * i), 4 * Math.sin(Math.PI * progress));
+      }
+    }
+  } else if (skin === 'player-fox') {
     if (step < 3) sprite(3, step + 2);
     else sprite(8, Math.min(11, step - 3));
     if (elapsed > 1000) {

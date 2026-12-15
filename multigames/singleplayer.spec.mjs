@@ -20,13 +20,15 @@ test('real SDK boots standalone, completes a game, saves a local best and reload
   await expect(page.locator('#skins [data-skin="player-cat"]')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Shadow Fox' }).click();
   await expect(page.locator('#skins [data-skin="player-fox"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Shadow Tiger' }).click();
+  await expect(page.locator('#skins [data-skin="player-tiger"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('input[value="easy"]').check();
   await page.locator('#confirmStart').click();
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(30_000);
   await page.keyboard.up('ArrowRight');
   await expect(page.locator('#restartBtn')).toBeVisible();
-  await expect(page.locator('#solo-victory')).toHaveAttribute('data-skin', 'player-fox');
+  await expect(page.locator('#solo-victory')).toHaveAttribute('data-skin', 'player-tiger');
   await expect(page.locator('#toast')).not.toContainText('not saved');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shadowdog_multigames_scores_v1'))[0].name)).toBe('Harel');
   await page.locator('#restartBtn').click();

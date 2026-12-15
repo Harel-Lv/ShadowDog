@@ -1,17 +1,19 @@
-// Draw the Shadow Cat and Shadow Fox animations on the same source grid used by Player.draw.
+// Draw the Shadow Cat, Shadow Fox and Shadow Tiger animations on the same source grid used by Player.draw.
 import { chromium } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 
-function animateRunner(fox) {
+function animateRunner(skin) {
+  const fox = skin === 'fox';
+  const tiger = skin === 'tiger';
   const canvas = document.createElement('canvas');
   canvas.width = 1200;
   canvas.height = 913;
   const ctx = canvas.getContext('2d');
   const ink = '#080911';
   const rim = '#30313f';
-  const accent = fox ? '#ffae23' : '#82ffda';
+  const accent = fox || tiger ? '#ffae23' : '#82ffda';
   const tau = 2 * Math.PI;
-  const counts = [7, 7, 7, 9, 11, 5, 7, 7, 12, 4];
+  const counts = [7, 7, 7, tiger ? 7 : 9, 11, 5, 7, 7, 12, 4];
 
   function shape(path, fill = ink) {
     ctx.fillStyle = fill;
@@ -32,8 +34,8 @@ function animateRunner(fox) {
   }
   function glow(x, y, r) {
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-    gradient.addColorStop(0, fox ? '#ff9300bb' : '#75ffd96e');
-    gradient.addColorStop(1, fox ? '#ff930000' : '#75ffd900');
+    gradient.addColorStop(0, fox || tiger ? '#ff9300bb' : '#75ffd96e');
+    gradient.addColorStop(1, fox || tiger ? '#ff930000' : '#75ffd900');
     oval(x, y, r, r, gradient);
   }
   function head(x, y, angle, blink, hurt) {
@@ -56,7 +58,7 @@ function animateRunner(fox) {
         stroke(`M${ex - 3} ${ey} q3 2 6 -1`, accent, 1.6);
       } else {
         glow(ex, ey, 7);
-        oval(ex, ey, radius, 4.2, fox ? '#ffe47c' : accent, -0.2);
+        oval(ex, ey, radius, 4.2, fox || tiger ? '#ffe47c' : accent, -0.2);
       }
     }
     if (!fox) shape('M5 8 L10 7 L7 12 Z', '#f4faff');
@@ -88,6 +90,110 @@ function animateRunner(fox) {
     const color = far ? '#242530' : ink;
     stroke(`M${x} ${y} Q${x} ${kneeY} ${kneeX} ${kneeY} L${pawX} ${pawY}`, color, 6);
     oval(pawX + 1.5, pawY, 4.8, 3.2, color);
+  }
+
+  // Rings follow the curve and remain anchored to the tail as it swings.
+  function ringTail(path) {
+    stroke(path, rim, 9);
+    stroke(path, ink, 7);
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([4, 7]);
+    ctx.lineDashOffset = -5;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 7;
+    ctx.stroke(new Path2D(path));
+    ctx.restore();
+  }
+  function stripes(x, y, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    shape('M-11 -9 Q-14 -2 -8 6 Q-10 -3 -6 -12 Q-9 -11 -11 -9 M-3 -13 Q-6 -3 2 8 Q-1 -4 2 -14 Z M6 -14 Q4 -4 12 4 Q9 -5 11 -13 Z', accent);
+    ctx.restore();
+  }
+  function tigerHead(x, y, pitch, hurt, roar = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(pitch);
+    for (const ex of [-12, 10]) {
+      oval(ex, -13, 8, 8, rim);
+      oval(ex, -13, 6, 6);
+    }
+    oval(0, 0, 19, 17, rim);
+    oval(0, 1, 19, 17);
+    shape('M-13 -8 Q-18 -1 -26 -3 L-20 2 L-26 5 L-17 7 L-21 13 L-9 10 L-12 17 L0 12 Z');
+    shape('M-24 4 L-13 2 L-18 6 Z M-20 12 L-11 7 L-10 10 Z', rim);
+    oval(12, 8, 10, 7);
+    oval(19, 5, 3, 2, rim);
+    if (roar > 0) {
+      oval(12, 11, 8, 5 * roar, '#ff7020');
+      shape('M7 9 L10 9 L9 13 Z M15 9 L18 9 L16 13 Z', '#fff1b7');
+    }
+    shape('M-11 -13 Q-3 -15 3 -6 Q-4 -11 -11 -13 M-4 -15 Q4 -17 7 -7 Z M4 -15 Q11 -14 11 -7 Z M-16 -4 Q-10 -8 -5 -3 Q-10 -4 -16 -4 M-16 1 Q-9 -2 -5 4 Z', accent);
+    for (const ex of [1, 14]) {
+      if (hurt) stroke(`M${ex-2} -3 l4 4 m-4 0 l4 -4`, accent, 1.6);
+      else {
+        glow(ex, -1, 7);
+        oval(ex, -1, ex === 1 ? 3.7 : 2.8, 4, '#fff298');
+      }
+    }
+    ctx.restore();
+  }
+
+  function tigerPose(row, frame, count) {
+    const t = tau * frame / count;
+    const w = Math.sin(t);
+    if (row === 6) {
+      ctx.translate(50, 58);
+      ctx.rotate(t);
+      oval(0, 0, 27, 26, rim);
+      oval(1, 1, 26, 26);
+      stripes(-12, -7, -0.8);
+      ctx.scale(0.72, 0.72);
+      tigerHead(12, -7, 0.32, false);
+      ringTail('M-29 8 C-12 49 43 27 31 8 Q26 1 15 12');
+      return;
+    }
+    if ([0, 5, 8].includes(row)) {
+      const roar = row === 8 ? Math.max(0, Math.sin(Math.PI * (frame - 2) / 8)) : 0;
+      ringTail(`M39 76 C-8 88 27 36 ${12 + 4*w} 34`);
+      oval(48, 58 + w, 19, 27, ink, 0.4);
+      oval(39, 73, 17, 15);
+      oval(44, 85, 12, 4);
+      leg(62, 57, 66, 73, 67, 85, true);
+      leg(55, 57, 56, 73, 56, 85, false);
+      shape('M28 74 Q37 55 50 74 Q38 60 28 74', rim);
+      stripes(45, 56, -0.97);
+      tigerHead(61, 34 + w * 1.5 - roar * 6, -0.08 + w * 0.05 - roar * 0.5, false, roar);
+      return;
+    }
+    const run = row === 3, jump = row === 1, fall = row === 2;
+    const hit = row === 4 ? Math.sin(Math.PI * frame / 10) : 0;
+    const y = 57 - (run ? 3 * Math.cos(2*t) : 2*w) - 6*hit;
+    const pitch = jump ? -0.38 : fall ? 0.35 : -0.09 - hit * 0.25;
+    const tip = (jump ? 54 : fall ? 16 : y - 20) + 5*w;
+    ringTail(`M36 ${y} C16 ${y + 5} 24 ${tip - 13} 7 ${tip}`);
+    for (const far of [true, false]) {
+      const side = far ? -1 : 1;
+      const cycle = t + side * 0.46;
+      const reach = run ? Math.cos(cycle) : 0;
+      const lift = run ? Math.sin(cycle) : 0;
+      const back = jump ? 16 + side*5 : fall ? 24 + side*5 : 33 - reach*19;
+      const front = jump ? 84 + side*4 : fall ? 71 + side*5 : 64 + reach*20;
+      const by = jump ? 79 + 3*w : fall ? 65 + 4*w : 85 - 15*Math.max(0,lift) - hit*8;
+      const fy = jump ? 49 + 5*w : fall ? 84 + w : 85 - 15*Math.max(0,-lift) - hit*14;
+      leg(35, y, 32 - reach*9, (y+by)/2 + 3, back, by, far);
+      leg(61, y, 61 + reach*9, (y+fy)/2, front, fy, far);
+      if (far) {
+        oval(48, y, 26, 15, ink, pitch);
+        oval(35, y+1, 14, 14);
+        oval(61, y-6, 14, 16, ink, pitch);
+      }
+    }
+    stripes(41, y - 7*pitch, pitch);
+    tigerHead(71 - hit*6, jump ? 32+w : fall ? 50+w : y-14, pitch*0.6, row === 4 && frame < 8);
+    if (row === 4) shape(`M${41 + 15*Math.cos(t)} ${13 + 7*w} l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2 Z`, '#fff6ac');
   }
 
   function pose(row, frame, count) {
@@ -190,7 +296,8 @@ function animateRunner(fox) {
     for (let frame = 0; frame < count; frame++) {
       ctx.save();
       ctx.translate(frame * 100, row * 91.3);
-      pose(row, frame, count);
+      if (tiger) tigerPose(row, frame, count);
+      else pose(row, frame, count);
       ctx.restore();
     }
   }
@@ -200,8 +307,8 @@ function animateRunner(fox) {
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
   const page = await browser.newPage();
-  for (const skin of ['cat', 'fox']) {
-    const data = await page.evaluate(animateRunner, skin === 'fox');
+  for (const skin of ['cat', 'fox', 'tiger']) {
+    const data = await page.evaluate(animateRunner, skin);
     await writeFile(new URL(`../client/assets/tool_image/player-${skin}.png`, import.meta.url), Buffer.from(data, 'base64'));
   }
 } finally {

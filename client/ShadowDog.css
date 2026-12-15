@@ -873,8 +873,8 @@ body {
   padding: 0;
   display: flex;
   justify-content: center;
-  gap: 8px;
-  width: min(100%, 480px);
+  gap: clamp(3px, 1vw, 8px);
+  width: min(100%, 580px);
   min-width: 0;
   margin: 12px auto;
 }
@@ -885,12 +885,12 @@ body {
   display: grid;
   justify-items: center;
   gap: 5px;
-  padding: 4px 4px 7px;
+  padding: 4px clamp(1px, 0.5vw, 4px) 7px;
   background: #13202c;
   border: 2px solid #365065;
   border-radius: 10px;
   color: #e8f2fa;
-  font: 600 clamp(11px, 2.9vw, 13px) system-ui;
+  font: 600 clamp(9px, 2.8vw, 13px) system-ui;
   overflow-wrap: anywhere;
   cursor: pointer;
 }

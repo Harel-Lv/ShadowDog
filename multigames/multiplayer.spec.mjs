@@ -28,6 +28,9 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await game(a).getByRole('button', { name: 'Shadow Fox' }).click();
   await expect(game(b).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-fox');
   await expect(game(a).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-fox');
+  await game(a).getByRole('button', { name: 'Shadow Tiger' }).click();
+  await expect(game(b).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-tiger');
+  await expect(game(a).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-tiger');
   await game(b).getByRole('button', { name: 'Shadow Cat' }).click();
   await expect(game(a).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
   await expect(game(b).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
@@ -61,8 +64,9 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await b.keyboard.press('ArrowLeft');
   await expect.poll(() => points(a, 'runner-a')).toBeGreaterThan(2);
   await expect.poll(() => points(a, 'runner-b')).toBeGreaterThan(2);
-  await a.keyboard.press('ArrowDown');
+  await a.keyboard.down('ArrowDown');
   await expect.poll(async () => (await points(a, 'runner-b')) - (await points(a, 'runner-a'))).toBeGreaterThan(2);
+  await a.keyboard.up('ArrowDown');
   await expect.poll(async () => Math.abs(await points(a, 'runner-a') - await points(b, 'runner-a'))).toBeLessThan(3);
   await expect(game(a).locator('#race-lead')).toHaveText(/Friend leads by \d+ pts/);
   await expect(game(b).locator('#race-lead')).toHaveText(/You lead by \d+ pts/);
