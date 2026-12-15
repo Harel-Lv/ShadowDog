@@ -867,3 +867,49 @@ body {
 
 
 
+
+#skins {
+  border: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  gap: clamp(3px, 1vw, 8px);
+  width: min(100%, 580px);
+  min-width: 0;
+  margin: 12px auto;
+}
+#skins legend { text-align: center; font: 600 14px system-ui; margin-bottom: 8px; }
+#skins button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 4px clamp(1px, 0.5vw, 4px) 7px;
+  background: #13202c;
+  border: 2px solid #365065;
+  border-radius: 10px;
+  color: #e8f2fa;
+  font: 600 clamp(9px, 2.8vw, 13px) system-ui;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#skins canvas { width: 100%; max-width: 100px; height: auto; background: linear-gradient(#98afc0, #e9e1d9); border-radius: 6px; }
+#skins [data-skin="player-silver"] canvas {
+  background: radial-gradient(ellipse at 50% 40%, #293d4a, #121c29);
+  filter: brightness(1.18) contrast(1.2) saturate(1.4);
+}
+#skins button[aria-pressed="true"] { border-color: #52ead2; color: #52ead2; background: #133839; }
+#skins button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+#skins:disabled button { cursor: default; }
+.race-active #skins { display: none; }
+#preGameScreen { overflow-y: auto; }
+#preGameScreen .menuCard { margin-block: auto; }
+#solo-victory {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + min(8vw, 44px));
+  transform: translateX(-50%);
+  width: min(34vw, 180px, 35vh);
+  pointer-events: none;
+}

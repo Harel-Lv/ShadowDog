@@ -1,0 +1,19 @@
+{
+  "name": "shadowdog-platform-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:multigames": "node scripts/build-multigames.mjs",
+    "test:multigames": "node --test multigames/*.test.mjs",
+    "test:multigames:ui": "playwright test --config multigames/playwright.config.mjs",
+    "build:leaderboard": "node scripts/build-leaderboard.mjs"
+  },
+  "dependencies": {
+    "@multigames/sdk": "0.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "esbuild": "0.25.12",
+    "ws": "8.18.3"
+  }
+}

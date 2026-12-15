@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Shadow Dog — Multiplayer Race</title>
+  <link rel="stylesheet" href="ShadowDog.css">
+  <link rel="stylesheet" href="race/style.css">
+</head>
+<body>
+<main>
+  <header><div><div class="eyebrow">MULTIGAMES · TWO PLAYER RACE</div><h1>Shadow Dog</h1></div><div class="buttons"><button id="help" type="button" aria-controls="race-tutorial">How to play</button><button id="sound">Sound: On</button><a class="solo" href="./solo.html">Play solo</a></div></header>
+  <section id="race-tutorial" class="panel" aria-labelledby="tutorial-title">
+    <h2 id="tutorial-title">Your first race</h2>
+    <p>Earn the most points in 90 seconds. Each second of forward motion earns 10 points and each defeated enemy earns 25. A fallen runner keeps their score while the opponent continues. Win 2 rounds to take the series. Draws award no wins.</p>
+    <ul class="keyboard-guide">
+      <li><kbd>←</kbd> / <kbd>→</kbd> Move and run</li>
+      <li><kbd>↑</kbd> / <kbd>Space</kbd> Jump</li>
+      <li><kbd>Enter</kbd> Roll to attack</li>
+      <li><kbd>↓</kbd> Sit on the ground or dive in the air</li>
+    </ul>
+    <p class="touch-guide">Use the bottom buttons. Hold Right to run, tap Jump, hold Roll to attack, and use Sit/Dive on the ground or in the air.</p>
+    <p>Choose your animal, then both players press Ready to race. Watch the hearts and your remaining stamina.</p>
+    <button id="tutorial-done" type="button">Got it</button>
+  </section>
+  <section class="panel" aria-label="Race lobby">
+    <div class="bar"><span>Room <strong id="room">…</strong></span><button id="copy">Copy room code</button><span id="connection">Connecting…</span></div>
+    <form class="room-form" id="join-form"><label for="room-input">Join another room</label><input id="room-input" name="room" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="123456" required><button id="join" type="submit">Join room</button></form>
+    <p class="series-heading">Best of three · <span id="series-score">First to 2 wins</span></p>
+    <p id="status" role="status" aria-live="polite">Connecting to MultiGames…</p>
+    <section id="race-result" aria-labelledby="result-title" hidden>
+      <canvas id="victory" aria-hidden="true" hidden></canvas>
+      <h2 id="result-title"></h2>
+      <p id="result-reason"></p>
+      <p id="series-result" role="status" hidden></p>
+      <dl id="result-scores"></dl>
+    </section>
+    <fieldset id="skins"><legend>Choose your runner</legend></fieldset>
+    <button id="ready" disabled>Ready to race</button>
+    <p id="race-rules">Hard difficulty · 90 seconds · Most points wins · Round ends early only if both runners fall.</p>
+  </section>
+  <section class="panel leaderboard" aria-labelledby="leaderboard-title">
+    <div class="bar"><h2 id="leaderboard-title">Global high scores</h2>
+      <label for="scores-period">Period</label>
+      <select id="scores-period"><option value="all">All time</option><option value="week">This week (UTC)</option></select>
+      <button id="scores-refresh" type="button">Refresh</button>
+    </div>
+    <p id="leaderboard-status" role="status"></p>
+    <ol id="global-scores"></ol>
+    <p id="ranking-status" role="status">Global ranking uses a player profile saved in this browser.</p>
+    <button id="ranking-retry" type="button" hidden>Retry score save</button>
+  </section>
+  <section id="race-progress" aria-labelledby="race-lead" hidden>
+    <div class="progress-heading"><h2 id="race-lead"></h2><span id="race-finish-label"></span></div>
+    <div id="progress-runners"></div>
+  </section>
+  <section id="players" class="race-views" aria-label="Race screens">
+    <figure class="race-view" id="local-view" hidden>
+      <figcaption><strong></strong><span></span></figcaption>
+      <canvas id="race" aria-label="Your race course"></canvas>
+    </figure>
+    <figure class="race-view" id="opponent-view" hidden>
+      <figcaption><strong></strong><span></span></figcaption>
+      <div class="opponent-screen">
+        <canvas id="opponent-race" aria-label="Opponent race course"></canvas>
+        <button id="opponent-toggle" type="button" aria-controls="opponent-race" aria-expanded="false">Enlarge opponent view</button>
+      </div>
+    </figure>
+  </section>
+  <p>← / →: Run and move · ↑ / Space: Jump · Enter: Roll · ↓: Sit or dive · I: Connection details</p>
+  <pre id="debug" hidden></pre>
+  <div class="touch" aria-label="Touch controls"><button data-action="brake" aria-label="Move left">Left</button><button data-action="run" aria-label="Move right">Right</button><button data-action="dive" aria-label="Sit or dive">Sit/Dive</button><button data-action="jump" aria-label="Jump">Jump</button><button data-action="roll" aria-label="Roll">Roll</button></div>
+  <div class="assets"><img id="player-cat" hidden src="assets/tool_image/player-cat.png">
+    <img id="player-fox" hidden src="assets/tool_image/player-fox.png">
+    <img id="player-tiger" hidden src="assets/tool_image/player-tiger.png">
+    <img id="player" src="assets/tool_image/player (1).png">
+    <img id="player-silver" src="assets/tool_image/player-silver.png">
+<img id="layer1" src="assets/background_image/layer-1.png">
+<img id="layer2" src="assets/background_image/layer-2.png">
+<img id="layer3" src="assets/background_image/layer-3.png">
+<img id="layer4" src="assets/background_image/layer-4.png">
+<img id="layer5" src="assets/background_image/layer-5.png">
+<img id="enemy_fly" src="assets/tool_image/enemy_fly.png">
+<img id="enemy_spider" src="assets/tool_image/enemy_spider_big.png">
+<img id="enemy_plant" src="assets/tool_image/enemy_plant.png">
+<img id="fire" src="assets/tool_image/fire.png">
+<img id="boom" src="assets/tool_image/boom (1).png">
+<img id="heart1" src="assets/tool_image/heart.png">
+<img id="heart2" src="assets/tool_image/heart.png">
+<img id="heart3" src="assets/tool_image/heart.png">
+<img id="heart4" src="assets/tool_image/heart.png">
+<img id="heart5" src="assets/tool_image/heart.png"></div>
+</main>
+    <script>
+      window.SHADOWDOG_CONFIG = {};
+    </script>
+    <script type="module" src="race/main.js"></script>
+</body></html>

@@ -38,7 +38,7 @@ export class Dust extends Particle {
 export class Fire extends Particle {
     constructor(game, x, y) {
         super(game);
-        this.image = document.getElementById('fire');
+        this.image = this.game.image('fire');
         this.x = x;
         this.y = y;
         this.size = 28 + Math.random() * 34;
@@ -63,7 +63,7 @@ export class Splash extends Particle {
         this.gravity = 1; // Gravity effect for splash
         this.speedX = Math.random() * 6 - 3; // Random horizontal speed
         this.speedY = Math.random() * 2 + 2; // Random vertical speed 
-        this.image = document.getElementById('fire');
+        this.image = this.game.image('fire');
     }
     update() {
         super.update();

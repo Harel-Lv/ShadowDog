@@ -39,14 +39,14 @@ export class FlyingEnemy extends Enemy {
         this.game = game;
         this.width = 60;
         this.height = 40;
-        this.x = this.game.width + Math.random() * this.game.width * 0.4; // Start at the right edge of the canvas
-        this.y = Math.random() * this.game.height * 0.5; // Adjusted y position for flying enemy
+        this.x = this.game.width + game.random() * this.game.width * 0.4; // Start at the right edge of the canvas
+        this.y = game.random() * this.game.height * 0.5; // Adjusted y position for flying enemy
         this.speedX = 2; // Speed of the flying enemy
         this.speedY = 0; // No vertical movement for flying enemy
         this.maxFrame = 5; // Maximum frame for animation
-        this.image = document.getElementById('enemy_fly'); // Image for flying enemy
+        this.image = this.game.image('enemy_fly'); // Image for flying enemy
         this.angle = 0; // Random angle for flying enemy
-        this.angleSpeed = 0.1 + Math.random() * 0.1;
+        this.angleSpeed = 0.1 + game.random() * 0.1;
     }
     update(deltaTime) {
         super.update(deltaTime); // Call the parent update method
@@ -70,7 +70,7 @@ export class GroundEnemy extends Enemy {
         this.speedX = 0; // Speed of the ground enemy
         this.speedY = 0; // No vertical movement for ground enemy
         this.maxFrame = 1; // Maximum frame for animation
-        this.image = document.getElementById('enemy_plant'); // Image for ground enemy
+        this.image = this.game.image('enemy_plant'); // Image for ground enemy
     }
    
 }
@@ -82,11 +82,11 @@ export class ClimbingEnemy extends Enemy {
         this.width = 120;
         this.height = 144;
         this.x = this.game.width; // Start at the right edge of the canvas
-        this.y = Math.random() * (this.game.height * 0.5); // Random y position for climbing enemy
+        this.y = game.random() * (this.game.height * 0.5); // Random y position for climbing enemy
         this.speedX = 0; // Speed of the climbing enemy
-        this.speedY = Math.random() > 0.5 ? 1 : -1; // Random vertical speed for climbing enemy
+        this.speedY = game.random() > 0.5 ? 1 : -1; // Random vertical speed for climbing enemy
         this.maxFrame = 1; // Maximum frame for animation
-        this.image = document.getElementById('enemy_spider'); // Image for climbing enemy
+        this.image = this.game.image('enemy_spider'); // Image for climbing enemy
         this.maxFrame = 5; // Maximum frame for climbing enemy
     }
     update(deltaTime) {

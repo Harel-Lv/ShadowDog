@@ -3,6 +3,7 @@ const BGM_PATTERN = [110, 98, 130.81, 146.83, 110, 164.81, 130.81, 98];
 export class GameAudio {
   constructor({ muted = false } = {}) {
     this.muted = Boolean(muted);
+    this.platformMuted = false;
     this.ctx = null;
     this.masterGain = null;
     this.musicGain = null;
@@ -39,8 +40,14 @@ export class GameAudio {
   setMuted(value) {
     this.muted = Boolean(value);
     this._applyMuteState();
-    if (this.bgmTrack) this.bgmTrack.muted = this.muted;
+    if (this.bgmTrack) this.bgmTrack.muted = this.muted || this.platformMuted;
     return this.muted;
+  }
+
+  setPlatformMuted(value) {
+    this.platformMuted = Boolean(value);
+    this._applyMuteState();
+    if (this.bgmTrack) this.bgmTrack.muted = this.muted || this.platformMuted;
   }
 
   toggleMuted() {
@@ -118,7 +125,7 @@ export class GameAudio {
   }
 
   _playBgmStep() {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || this.platformMuted) return;
     const note = BGM_PATTERN[this.bgmStepIndex % BGM_PATTERN.length];
     this.bgmStepIndex += 1;
     const powerFifth = note * 1.5;
@@ -133,7 +140,7 @@ export class GameAudio {
 
   _playTone({ freq, duration, gain, type = "sine", bus = "sfx", when = 0 }) {
     if (!this.ensureStarted()) return;
-    if (this.muted) return;
+    if (this.muted || this.platformMuted) return;
     const targetBus = bus === "music" ? this.musicGain : this.sfxGain;
     const now = this.ctx.currentTime + when;
     const osc = this.ctx.createOscillator();
@@ -151,7 +158,7 @@ export class GameAudio {
 
   _playNoise({ duration, gain, bus = "sfx", when = 0 }) {
     if (!this.ensureStarted()) return;
-    if (this.muted) return;
+    if (this.muted || this.platformMuted) return;
     const bufferLength = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
     const cacheKey = `${this.ctx.sampleRate}:${bufferLength}`;
     let buffer = this.noiseBufferCache.get(cacheKey);
@@ -178,7 +185,7 @@ export class GameAudio {
   _applyMuteState() {
     if (!this.masterGain || !this.ctx) return;
     const now = this.ctx.currentTime;
-    const target = this.muted ? 0.0001 : 1;
+    const target = (this.muted || this.platformMuted) ? 0.0001 : 1;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setTargetAtTime(target, now, 0.02);
   }
@@ -201,7 +208,7 @@ export class GameAudio {
     track.loop = true;
     track.preload = "metadata";
     track.volume = 0.35;
-    track.muted = this.muted;
+    track.muted = this.muted || this.platformMuted;
     this.bgmTrack = track;
   }
 

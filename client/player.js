@@ -1,7 +1,7 @@
 import { Sitting, Running, Jumping, Falling, Rolling, Diving, Hit } from "./PlayerStates.js";
 import { Collision } from "./Collision.js";
 
-const PLAYER_CONFIG = {
+export const PLAYER_CONFIG = {
   width: 100,
   height: 91.3,
   weight: 1,
@@ -23,7 +23,7 @@ export class Player {
     this.y = this.game.height - this.height - this.game.groundMargin;
     this.vy = 0;
     this.weight = PLAYER_CONFIG.weight;
-    this.image = document.getElementById("player");
+    this.image = this.game.image(this.game.playerImage);
     this.speed = 0;
     this.frameX = 0;
     this.frameY = 0;
@@ -49,7 +49,7 @@ export class Player {
   }
 
   update(input, deltaTime) {
-    this.checkCollision();
+    if (!this.game.predicting) this.checkCollision();
     const scale = this.game.frameScale || 1;
     const canMove = this.game.hitFreezeTimer <= 0;
     const inputToUse = canMove ? input : [];

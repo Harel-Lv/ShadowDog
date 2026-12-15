@@ -18,24 +18,24 @@ export class Score {
         };
     }
 
-    draw(context) {
+    draw(context, showEndMessage = true) {
         context.fillStyle = '#f5f7fa';
         context.strokeStyle = 'rgba(0, 0, 0, 0.75)';
         context.lineWidth = 3;
         context.textAlign = 'left';
         context.font = this.fontSize + 'px ' + this.fontFamily;
 
-        context.fillText(`Score: ${this.game.score}`, this.ui.scoreX, this.ui.scoreY);
-        context.strokeText(`Score: ${this.game.score}`, this.ui.scoreX, this.ui.scoreY);
-        context.fillText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
-        context.strokeText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
+        context.fillText(`Score: ${this.game.competition ? this.game.points : this.game.score}`, this.ui.scoreX, this.ui.scoreY);
+        context.strokeText(`Score: ${this.game.competition ? this.game.points : this.game.score}`, this.ui.scoreX, this.ui.scoreY);
+        if (!this.game.competition) context.fillText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
+        if (!this.game.competition) context.strokeText(`Distance: ${Math.floor(this.game.distance)} / ${this.game.targetDistance}`, this.ui.scoreX, this.ui.timeY);
         context.textAlign = 'right';
-        const remainingSeconds = Math.max(0, Math.floor((this.game.maxtime - this.game.time) / 1000));
+        const remainingSeconds = this.game.competition ? Math.max(0, Math.ceil((90000 - this.game.roundElapsedMs) / 1000)) : Math.max(0, Math.floor((this.game.maxtime === null ? this.game.time : this.game.maxtime - this.game.time) / 1000));
         context.fillText(`Time: ${remainingSeconds}`, this.game.width - 20, this.ui.scoreY);
         context.strokeText(`Time: ${remainingSeconds}`, this.game.width - 20, this.ui.scoreY);
         context.textAlign = 'left';
 
-        if (this.game.gameOver) {
+        if (showEndMessage && this.game.gameOver) {
             context.textAlign = 'center';
             const message = this.game.distance >= this.game.targetDistance ? 'You Win!' : 'Game Over';
             context.fillText(message, this.game.width / 2, this.game.height / 2);
@@ -52,7 +52,7 @@ export class Score {
         }
         for (let i = 0; i < this.game.lives; i++) {
             context.drawImage(
-                document.getElementById('heart1'), // Heart icon
+                this.game.image('heart1'), // Heart icon
                 this.ui.heartsX + i * this.ui.heartsSpacing, // Icon spacing
                 this.ui.heartsY, // Fixed Y under score
                 this.ui.heartSize, this.ui.heartSize // Icon size

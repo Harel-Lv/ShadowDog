@@ -1,17 +1,17 @@
-import { Player } from "./player.js";
+import { celebrate } from './victory.js';
+import { skinPicker, validSkin } from './skins.js';
+import { RunnerWorld, VIEWPORT, applyDifficulty, DIFFICULTY_SETTINGS } from './runner-world.js';
+import { browserStorage, connectSingleplayer } from './platform.js';
 import { InputHandler } from "./input.js";
-import { BackGround } from "./BackGround.js";
-import { FlyingEnemy, ClimbingEnemy , GroundEnemy } from "./enemies/enemies.js";
-import { Score } from "./score.js";
 import { GameAudio } from "./audio.js";
 
 
 
-window.addEventListener('load', () => {
+async function startSolo() {
         const canvas = document.getElementById('canvas1');
         const ctx = canvas.getContext('2d');
-        canvas.width = 500;
-        canvas.height = 500;
+        canvas.width = VIEWPORT.width;
+        canvas.height = VIEWPORT.height;
         canvas.style.display = 'none';
         let game;
         let lastTime = null;
@@ -38,6 +38,8 @@ window.addEventListener('load', () => {
         const backButton = document.getElementById('backButton');
         const resetScoresButton = document.getElementById('resetScoresButton');
         const runtimeConfig = window.SHADOWDOG_CONFIG || {};
+        const isMultigames = runtimeConfig.platform === 'multigames';
+        let platform = null;
         const adminUsername = String(runtimeConfig.adminUsername || window.ADMIN_USERNAME || 'harel').trim().toLowerCase();
         const openSignupButton = document.getElementById('openSignupButton');
         const openLoginButton = document.getElementById('openLoginButton');
@@ -62,29 +64,20 @@ window.addEventListener('load', () => {
         const mainMenu = document.getElementById('mainMenu');
         const preGameScreen = document.getElementById('preGameScreen');
         const touchControls = document.getElementById('touchControls');
+        const savedSkin = browserStorage.getItem('shadowdog_skin');
+        let soloSkin = validSkin(savedSkin) ? savedSkin : 'player';
+        const updateSkin = skinPicker((id) => {
+            soloSkin = id;
+            browserStorage.setItem('shadowdog_skin', id);
+            updateSkin(id);
+        });
+        updateSkin(soloSkin);
         const confirmStart = document.getElementById('confirmStart');
         const cancelStart = document.getElementById('cancelStart');
-        const MAX_GAME_TIME = 60000;
-        const ENEMY_INTERVAL = 1000;
-        const MIN_ENEMY_INTERVAL = 400;
-        const BASE_MIN_INTERVAL = MIN_ENEMY_INTERVAL;
-        const MAX_MIN_INTERVAL = 800;
-        const DIFFICULTY_STEP_MS = 5000;
-        const ENEMY_INTERVAL_STEP = 50;
-        const SPEED_STEP = 0.2;
-        const MAX_SPEED = 8;
-        const MAX_ENEMIES = 12;
-        const MAX_PARTICLES = 140;
-        const DEFAULT_TARGET_DISTANCE = 200;
-        const DIFFICULTY_SETTINGS = {
-            easy: { targetDistance: 100, enemyMultiplier: 2, minEnemyInterval: 600 },
-            normal: { targetDistance: 200, enemyMultiplier: 1, minEnemyInterval: 400 },
-            hard: { targetDistance: 250, enemyMultiplier: 2 / 3, minEnemyInterval: 260 }
-        };
         let selectedDifficulty = 'normal';
         let playerName = 'Player';
         const AUDIO_MUTED_KEY = 'shadowdog_audio_muted';
-        const savedAudioMuted = localStorage.getItem(AUDIO_MUTED_KEY) === '1';
+        const savedAudioMuted = browserStorage.getItem(AUDIO_MUTED_KEY) === '1';
         let authToken = '';
         let currentUser = '';
         let authMode = 'login';
@@ -96,7 +89,7 @@ window.addEventListener('load', () => {
             const parsed = Number.parseInt(String(value || ''), 10);
             return parsed === 30 ? 30 : 7;
         };
-        let selectedTrendDays = normalizeTrendDays(localStorage.getItem(TREND_RANGE_STORAGE_KEY));
+        let selectedTrendDays = normalizeTrendDays(browserStorage.getItem(TREND_RANGE_STORAGE_KEY));
         const audio = new GameAudio({ muted: savedAudioMuted });
         const unlockAndStartBgm = () => {
             audio.ensureStarted();
@@ -219,7 +212,7 @@ window.addEventListener('load', () => {
         }
 
         function userCanSeeAdminReset() {
-            const loggedInAdmin = Boolean(currentUser) && currentUser.trim().toLowerCase() === adminUsername;
+            const loggedInAdmin = !isMultigames && Boolean(currentUser) && currentUser.trim().toLowerCase() === adminUsername;
             return loggedInAdmin;
         }
 
@@ -273,6 +266,7 @@ window.addEventListener('load', () => {
         }
 
         async function apiFetch(path, options = {}) {
+            if (isMultigames) throw new Error('Server API is unavailable in the MultiGames edition');
             const opts = { ...options };
             const headers = { ...(opts.headers || {}) };
             if (authToken && !headers.Authorization) {
@@ -322,7 +316,7 @@ window.addEventListener('load', () => {
 
         async function startGameSessionTracking() {
             activeGameSessionId = null;
-            if (!currentUser) return;
+            if (isMultigames || !currentUser) return;
             try {
                 const res = await apiFetch('/analytics/session/start', {
                     method: 'POST',
@@ -727,6 +721,7 @@ window.addEventListener('load', () => {
         }
 
         async function saveScore(game) {
+            if (isMultigames) return platform.scores.save(platform.playerName, game.score, game.difficulty);
             if (!currentUser) return false;
             const entry = {
                 score: game.score,
@@ -751,6 +746,7 @@ window.addEventListener('load', () => {
             const difficultyKeys = ['easy', 'normal', 'hard'];
             const byDifficulty = { easy: [], normal: [], hard: [] };
             const responses = await Promise.all(difficultyKeys.map(async (difficulty) => {
+                if (isMultigames) return { difficulty, data: platform.scores.list(difficulty) };
                 try {
                     const res = await fetch(apiUrl(`/scores?difficulty=${difficulty}&limit=5`));
                     if (!res.ok) return { difficulty, data: [] };
@@ -787,161 +783,13 @@ window.addEventListener('load', () => {
         }
 
         function loadPlayerSettings() {
-            const savedDifficulty = localStorage.getItem('shadowdog_difficulty');
+            const savedDifficulty = browserStorage.getItem('shadowdog_difficulty');
             if (savedDifficulty && DIFFICULTY_SETTINGS[savedDifficulty]) {
                 selectedDifficulty = savedDifficulty;
                 const radio = preGameScreen.querySelector(`input[name="difficulty"][value="${savedDifficulty}"]`);
                 if (radio) radio.checked = true;
             }
         }
-
-        function applyDifficultySettings(gameInstance) {
-            const settings = DIFFICULTY_SETTINGS[selectedDifficulty] || DIFFICULTY_SETTINGS.normal;
-            gameInstance.targetDistance = settings.targetDistance || DEFAULT_TARGET_DISTANCE;
-            gameInstance.enemyInterval = ENEMY_INTERVAL * settings.enemyMultiplier;
-            gameInstance.minEnemyInterval = Math.min(
-                MAX_MIN_INTERVAL,
-                Math.max(150, settings.minEnemyInterval || BASE_MIN_INTERVAL)
-            );
-            gameInstance.playerName = playerName;
-            gameInstance.difficulty = selectedDifficulty;
-        }
-
-
-
-
-
-        class Game {
-            constructor(width, height) {
-                this.width = width;
-                this.height = height;
-                this.groundMargin = 50;
-                this.speed = 0;
-                this.maxSpeed = 4; // Maximum speed for horizontal movement
-                this.background = new BackGround(this);
-                this.player = new Player(this);
-                this.input = new InputHandler(this);
-                this.Score = new Score(this); // Initialize score
-                this.collision = []; // Initialize collision detection
-                this.enemies = [];
-                this.particles = [];
-                this.maxEnemies = MAX_ENEMIES;
-                this.maxParticles = MAX_PARTICLES;
-                this.enemyTimer = 0; // Timer for enemy spawning
-                this.enemyInterval = ENEMY_INTERVAL; // Interval for enemy spawning in milliseconds
-                this.minEnemyInterval = MIN_ENEMY_INTERVAL;
-                this.debug = true; // Debug mode
-                this.score = 0; // Game score
-                this.time = 0; // Game time
-                this.difficultyTimer = 0;
-                this.distance = 0;
-                this.targetDistance = DEFAULT_TARGET_DISTANCE;
-                this.maxtime = MAX_GAME_TIME; // Maximum game time in milliseconds
-                this.gameOver = false; // Game over flag
-                this.scoreSaved = false;
-                this.scoreSaveAttempted = false;
-                this.frontColor = 'black'; // Color for the score text
-                this.lives = 5; // Player lives
-                this.paused = false; 
-                this.hitFreezeTimer = 0;
-                this.invulnTimer = 0;
-                this.endSoundPlayed = false;
-                this.analyticsSent = false;
-                this.audio = audio;
-                this.frameScale = 1;
-            }
-
-            update(deltaTime) {
-                this.frameScale = Math.max(0, Math.min(3, deltaTime / 16.6667));
-                this.time += deltaTime; // Increment game time
-                this.difficultyTimer += deltaTime;
-                this.distance += (this.speed * deltaTime) / 1000;
-                if (this.hitFreezeTimer > 0) {
-                    this.hitFreezeTimer = Math.max(0, this.hitFreezeTimer - deltaTime);
-                }
-                if (this.invulnTimer > 0) {
-                    this.invulnTimer = Math.max(0, this.invulnTimer - deltaTime);
-                }
-                if (this.time > this.maxtime) {
-                    this.gameOver = true; // Set game over flag if time exceeds maximum
-                }
-                if (this.distance >= this.targetDistance) {
-                    this.gameOver = true;
-                }
-                if (this.difficultyTimer >= DIFFICULTY_STEP_MS) {
-                    this.difficultyTimer = 0;
-                    this.enemyInterval = Math.max(this.minEnemyInterval, this.enemyInterval - ENEMY_INTERVAL_STEP);
-                    this.maxSpeed = Math.min(MAX_SPEED, this.maxSpeed + SPEED_STEP);
-                }
-                this.background.update();
-                this.player.update(this.input.keys, deltaTime);
-                // Update enemies
-                if (this.enemyTimer > this.enemyInterval) {
-                    this.addEnemy();
-                    this.enemyTimer = 0; // Reset timer after adding an enemy
-                }
-                else this.enemyTimer += deltaTime; // Increment timer by deltaTime
-
-                for (let i = this.enemies.length - 1; i >= 0; i--) {
-                    const enemy = this.enemies[i];
-                    enemy.update(deltaTime);
-                    if (enemy.markForDeletion) this.enemies.splice(i, 1);
-                }
-
-                for (let i = this.particles.length - 1; i >= 0; i--) {
-                    const particle = this.particles[i];
-                    particle.update(deltaTime);
-                    if (particle.markForDeletion) this.particles.splice(i, 1);
-                }
-
-                for (let i = this.collision.length - 1; i >= 0; i--) {
-                    const collision = this.collision[i];
-                    collision.update(deltaTime);
-                    if (collision.markForDeletion) this.collision.splice(i, 1);
-                }
-
-                if (this.particles.length > this.maxParticles) {
-                    this.particles.splice(0, this.particles.length - this.maxParticles);
-                }
-            }
-            draw(context) {
-                this.background.draw(context);
-                this.player.draw(context);
-                this.enemies.forEach(enemy => {
-                    enemy.draw(context);
-                });
-                this.Score.draw(context);
-
-                this.particles.forEach(particle => {
-                    particle.draw(context);
-                });
-                this.collision.forEach(collision => {
-                    collision.draw(context);
-                });
-            }
-            addEnemy() {
-                if (this.speed <= 0 || this.enemies.length >= this.maxEnemies) return;
-
-                const roll = Math.random();
-                if (roll < 0.45) {
-                    this.enemies.push(new GroundEnemy(this));
-                } else if (roll < 0.8) {
-                    this.enemies.push(new ClimbingEnemy(this));
-                } else {
-                    this.enemies.push(new FlyingEnemy(this));
-                }
-
-                if (
-                    this.difficulty === 'hard' &&
-                    this.enemies.length < this.maxEnemies &&
-                    Math.random() < 0.2
-                ) {
-                    this.enemies.push(new FlyingEnemy(this));
-                }
-            }
-    
-        }
-  
 
         function animate(timeStamp) {
             if (!gameStarted || !game) return;
@@ -963,10 +811,15 @@ window.addEventListener('load', () => {
                 }
                 if (!game.scoreSaveAttempted && game.distance >= game.targetDistance) {
                     game.scoreSaveAttempted = true;
+                    const celebration = document.createElement('canvas');
+                    celebration.setAttribute('aria-hidden', 'true');
+                    celebration.id = 'solo-victory';
+                    canvas.after(celebration);
+                    celebrate(celebration, soloSkin);
                     saveScore(game).then((saved) => {
                         game.scoreSaved = saved;
                         if (!saved) {
-                            showToast('Score was not saved. Please log in and try again.', 'error');
+                            showToast(isMultigames ? 'Browser storage is unavailable. Score is kept for this session only.' : 'Score was not saved. Please log in and try again.', 'error');
                         }
                     });
                 }
@@ -989,8 +842,35 @@ window.addEventListener('load', () => {
             });
         }
 
-        setAuthState('', '');
-        hydrateAuthFromServer();
+        if (isMultigames) {
+            const start = document.getElementById('startButton');
+            start.disabled = true;
+            scoresButton.disabled = true;
+            authStatusTop.textContent = 'Connecting…';
+            openSignupButton.style.display = 'none';
+            openLoginButton.style.display = 'none';
+            logoutButton.style.display = 'none';
+            scoresButton.textContent = 'Local High Scores';
+            scoresScreen.querySelector('h2').textContent = 'Local High Scores';
+            scoresScreen.querySelector('.scoresNotice').textContent = 'Scores are saved in this browser only, when storage is available.';
+            try {
+                platform = await connectSingleplayer(audio);
+                playerName = platform.playerName;
+                authStatusTop.textContent = playerName;
+                start.disabled = false;
+                scoresButton.disabled = false;
+                window.addEventListener('pagehide', () => platform.close(), { once: true });
+                window.addEventListener('pageshow', (event) => {
+                    if (event.persisted) location.reload();
+                });
+            } catch (error) {
+                authStatusTop.textContent = 'Connection failed — reload to retry';
+                showToast(error.message || 'MultiGames connection failed. Reload to retry.');
+            }
+        } else {
+            setAuthState('', '');
+            hydrateAuthFromServer();
+        }
         updateAudioToggleLabel();
         unlockAndStartBgm();
         window.addEventListener('pointerdown', unlockAndStartBgm, { once: true, passive: true });
@@ -1000,7 +880,7 @@ window.addEventListener('load', () => {
             audioToggleButton.addEventListener('click', () => {
                 audio.ensureStarted();
                 const muted = audio.toggleMuted();
-                localStorage.setItem(AUDIO_MUTED_KEY, muted ? '1' : '0');
+                browserStorage.setItem(AUDIO_MUTED_KEY, muted ? '1' : '0');
                 updateAudioToggleLabel();
             });
         }
@@ -1106,20 +986,20 @@ window.addEventListener('load', () => {
 
         confirmStart.addEventListener('click', () => {
             if (gameStarted) return;
-            playerName = currentUser || 'Player';
+            playerName = platform?.playerName || currentUser || 'Player';
             const selected = preGameScreen.querySelector('input[name="difficulty"]:checked');
             selectedDifficulty = selected ? selected.value : 'normal';
-            localStorage.setItem('shadowdog_difficulty', selectedDifficulty);
+            browserStorage.setItem('shadowdog_difficulty', selectedDifficulty);
             gameStarted = true;
             preGameScreen.style.display = 'none';
             canvas.style.display = 'block';
             if (shareScoreBtn) shareScoreBtn.style.display = 'none';
-            game = new Game(canvas.width, canvas.height);// Initialize lastTime to 0
+            game = new RunnerWorld(canvas.width, canvas.height, { audio, playerImage: soloSkin });
+            game.input = new InputHandler(game);
             audio.ensureStarted();
             audio.startBgm();
-            applyDifficultySettings(game);
-            game.player.currentState = game.player.states[0];
-            game.player.currentState.enter();
+            applyDifficulty(game, selectedDifficulty);
+            game.playerName = playerName;
             game.time = 0;
             lastTime = null;
             startGameSessionTracking();
@@ -1162,7 +1042,7 @@ window.addEventListener('load', () => {
             adminTrend7Button.addEventListener('click', () => {
                 if (selectedTrendDays === 7) return;
                 selectedTrendDays = 7;
-                localStorage.setItem(TREND_RANGE_STORAGE_KEY, '7');
+                browserStorage.setItem(TREND_RANGE_STORAGE_KEY, '7');
                 updateTrendRangeUI();
                 if (adminScreen && adminScreen.style.display === 'flex') {
                     openAdminPanel();
@@ -1174,7 +1054,7 @@ window.addEventListener('load', () => {
             adminTrend30Button.addEventListener('click', () => {
                 if (selectedTrendDays === 30) return;
                 selectedTrendDays = 30;
-                localStorage.setItem(TREND_RANGE_STORAGE_KEY, '30');
+                browserStorage.setItem(TREND_RANGE_STORAGE_KEY, '30');
                 updateTrendRangeUI();
                 if (adminScreen && adminScreen.style.display === 'flex') {
                     openAdminPanel();
@@ -1258,4 +1138,7 @@ window.addEventListener('load', () => {
             });
         }
         updateTouchControlsVisibility();
-    });
+    }
+
+if (document.readyState === 'complete') startSolo();
+else window.addEventListener('load', startSolo, { once: true });

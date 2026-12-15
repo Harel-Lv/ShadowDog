@@ -25,11 +25,11 @@ export class BackGround {
         this.game = game;
         this.width = 1667;
         this.height = 500;
-        this.layer1image = document.getElementById('layer5');
-        this.layer2image = document.getElementById('layer4');
-        this.layer3image = document.getElementById('layer3');
-        this.layer4image = document.getElementById('layer2');
-        this.layer5image = document.getElementById('layer1');
+        this.layer1image = this.game.image('layer5');
+        this.layer2image = this.game.image('layer4');
+        this.layer3image = this.game.image('layer3');
+        this.layer4image = this.game.image('layer2');
+        this.layer5image = this.game.image('layer1');
         this.layer1 = new Layer(this.game, this.width, this.height, 0, this.layer5image);
         this.layer2 = new Layer(this.game, this.width, this.height, 0.2, this.layer4image);
         this.layer3 = new Layer(this.game, this.width, this.height, 0.4, this.layer3image);
