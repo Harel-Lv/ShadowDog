@@ -128,3 +128,17 @@ test('solo releases keyboard and touch input on blur and hiding', async ({ page 
     delete document.hidden;
   });
 });
+
+test('platform Single-Player opens solo directly from the shared entrypoint', async ({ page }) => {
+  const signaling = [];
+  page.on('websocket', (socket) => signaling.push(socket.url()));
+  await page.goto('/shell?mode=SINGLEPLAYER&room=801237&id=solo-entry&name=Platform%20Solo');
+  const game = page.frameLocator('iframe');
+  await expect(game.locator('#authStatusTop')).toHaveText('Platform Solo');
+  await expect(game.locator('#startButton')).toBeEnabled();
+  await expect(game.locator('#ready')).toHaveCount(0);
+  await game.locator('#startButton').click();
+  await game.locator('#confirmStart').click();
+  await expect(game.locator('#canvas1')).toBeVisible();
+  expect(signaling).toEqual([]);
+});

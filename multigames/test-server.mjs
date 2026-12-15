@@ -12,7 +12,8 @@ const server = createServer(async (req, res) => {
     const room = url.searchParams.get('room') || '123456';
     const id = url.searchParams.get('id') || 'runner-a';
     const name = url.searchParams.get('name') || id;
-    const payload = JSON.stringify({ sessionId: `test-${id}`, localPlayer: { id, name, isGuest: true }, signalingUrl: 'ws://127.0.0.1:4173/signaling' }).replaceAll('<', '\\u003c');
+    const mode = url.searchParams.get('mode') === 'SINGLEPLAYER' ? 'SINGLEPLAYER' : 'MULTIPLAYER';
+    const payload = JSON.stringify({ mode, roomCode: room, sessionId: `test-${id}`, localPlayer: { id, name, isGuest: true }, signalingUrl: 'ws://127.0.0.1:4173/signaling' }).replaceAll('<', '\\u003c');
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!doctype html><script>
       addEventListener('message', event => {

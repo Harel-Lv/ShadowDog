@@ -98,7 +98,7 @@ function input() {
   return Object.fromEntries(['jump', 'roll', 'dive', 'run', 'brake'].map((key) => [key, actions.has(key)]));
 }
 
-async function connect(room) {
+async function connect(room, { usePlatformMode = false } = {}) {
   if (busy) return;
   if (room && !/^\d{6}$/.test(room)) { element('status').textContent = 'Enter a six-digit room code.'; return; }
   busy = true; closed = false;
@@ -115,8 +115,24 @@ async function connect(room) {
     const { createMultiGamesSDK } = await import('../multigames-sdk.js');
     sdk = createMultiGamesSDK();
     stopAudio = sdk.onAudioMuteToggle((muted) => audio.setPlatformMuted(muted));
-    const context = await sdk.init({ mode: 'MULTIPLAYER', maxPlayers: 2, logLevel: new URL(location.href).searchParams.has('debug') ? 'LOG' : 'ERROR', ...(room ? { roomCode: room } : {}) });
+    const context = await sdk.init({
+      // In the platform iframe the INIT response supplies the mode chosen by the player.
+      ...(usePlatformMode ? {} : { mode: 'MULTIPLAYER' }),
+      maxPlayers: 2,
+      logLevel: new URL(location.href).searchParams.has('debug') ? 'LOG' : 'ERROR',
+      ...(room ? { roomCode: room } : {}),
+    });
     if (closed) { sdk.disconnect(); return; }
+    if (usePlatformMode && context.mode === 'SINGLEPLAYER') {
+      const solo = new URL('./solo.html', location.href);
+      solo.search = location.search;
+      solo.searchParams.delete('room');
+      stopAudio?.();
+      sdk.disconnect();
+      closed = true;
+      location.replace(solo);
+      return;
+    }
     if (context.players.length > 2 || !context.lobby) throw new Error('A two-player MultiGames room is required.');
     game.applySnapshot(new RaceGame(0x5ad0d09).snapshot());
     session = new RaceSession(sdk, game);
@@ -242,5 +258,7 @@ function frame(now) {
 }
 window.addEventListener('pagehide', () => { closed = true; session?.close(); stopAudio?.(); audio.stopBgm(); });
 window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
-connect(new URL(location.href).searchParams.get('room'));
+connect(new URL(location.href).searchParams.get('room'), {
+  usePlatformMode: window.parent !== window && window.SHADOWDOG_CONFIG?.platform === 'multigames',
+});
 requestAnimationFrame(frame);
