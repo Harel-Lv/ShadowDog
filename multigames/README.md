@@ -1,9 +1,19 @@
 # ShadowDog on MultiGames — two-player race
 
 The upload build uses the official **@multigames/sdk 0.0.2** as a local ES module.
-`index.html` is a two-player race. `solo.html` retains the existing singleplayer
-pilot and its browser-local high scores. The original standalone client/server
-remain available separately.
+Inside MultiGames, `index.html` opens the selected solo or multiplayer mode
+using one SDK session. The first race starts automatically after both clients
+exchange data and have five seconds to choose distinct runners. Both players
+choose Play again for a rematch. The host rejects conflicting selections.
+
+If direct acknowledgements stall for two seconds, the same pair exchanges
+encrypted snapshots and inputs through /relay on the leaderboard worker.
+Deploy migration 0001_relay.sql with the worker. HTTPS and access to the
+worker origin are required for fallback. Keys are derived from the room and
+player IDs, which do not provide independent player authentication. The worker
+keeps the latest frame per side, ignores frames older than four seconds and
+opportunistically removes records older than 30 seconds on subsequent requests.
+Fallback latency depends on the round trip to the worker.
 
 ## Build and upload
 
@@ -16,7 +26,7 @@ python3 -m http.server 4173 --directory dist/multigames
 Open `http://localhost:4173/`. Share the six-digit room code, or open the same
 `?room=123456` in two browsers. `?name=Harel` sets a standalone display name;
 inside MultiGames, the SDK receives the platform player identity and room.
-Both players press **Ready to race**. A rematch also requires both players.
+In standalone mode both players press **Ready to race**. A rematch also requires both players.
 The SDK uses MultiGames signaling for standalone multiplayer as documented;
 an internet connection to that service is required.
 

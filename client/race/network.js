@@ -1,3 +1,4 @@
+import { RaceRelay } from './relay.js';
 import { validSkin } from '../skins.js';
 import { FIELD } from './game.js';
 
@@ -37,9 +38,10 @@ export class RaceSession {
     this.roundReplays = new Map();
     this.sinceSkin = 0;
     this.stop = [];
+    this.directAt = now();
     this.refreshContext();
-    this.stop.push(sdk.onPacket((packet, sender) => this.receive(packet, sender)));
-    this.stop.push(sdk.onEvent('RACE_STATE', (packet, sender) => this.acceptState(packet, sender)));
+    this.stop.push(sdk.onPacket((packet, sender) => this.receive(packet, sender, true)));
+    this.stop.push(sdk.onEvent('RACE_STATE', (packet, sender) => this.acceptState(packet, sender, true)));
     this.stop.push(sdk.onEvent('RACE_READY', (data, sender) => this.handleReady(sender, data?.round, data?.skin)));
     this.stop.push(sdk.onEvent('RACE_SKIN', (data, sender) => {
       if (this.isHost && data?.round === this.game.state.round) this.game.selectSkin(sender, data.skin);
@@ -57,14 +59,31 @@ export class RaceSession {
     this.stop.push(sdk.onReconnected(() => { this.transportLost = false; this.lastStateAt = this.now(); }));
   }
 
-  refreshContext() {
+  refreshContext(expire = false) {
     if (this.closed) return;
     const context = this.sdk.getContext();
-    const nextHost = context.lobby?.hostId || context.localPlayer.id;
+    const nextHost = context.lobby?.hostId || context.players.find(player => player.isHost)?.id || context.localPlayer.id;
+    const other = (context.lobby?.players || context.players).find(player => player.id !== context.localPlayer.id);
+    // SDK 0.0.2 briefly detaches signaling while retrying a failed ICE handshake.
+    // Keep the same pair through that window, never across a host or identity change.
+    if (!expire && this.relay && !other && context.isHost && nextHost === this.hostId &&
+        context.roomCode === this.roomCode && context.localPlayer.id === this.localId) {
+      this.rosterTimer ??= setTimeout(() => this.refreshContext(true), 3000);
+      return;
+    }
+    clearTimeout(this.rosterTimer);
+    this.rosterTimer = null;
+    if (other?.id !== this.otherId || nextHost !== this.hostId || context.roomCode !== this.roomCode || context.localPlayer.id !== this.localId) {
+      this.relay = null;
+      this.otherId = other?.id;
+      this.directAt = this.now();
+      this.directAck = 0;
+    }
     const changed = this.hostId !== null && (nextHost !== this.hostId || context.isHost !== this.isHost);
     this.isHost = context.isHost;
     this.hostId = nextHost;
     this.localId = context.localPlayer.id;
+    this.roomCode = context.roomCode;
     this.roster = (context.lobby?.players || context.players).slice(0, FIELD.maxPlayers);
     for (const player of this.roster) {
       if (!this.lastPeerInput.has(player.id)) this.lastPeerInput.set(player.id, this.now());
@@ -120,12 +139,16 @@ export class RaceSession {
     this.sinceReady = 1000;
   }
 
-  receive(packet, sender) {
+  receive(packet, sender, direct = false) {
     if (this.closed || !packet || packet.version !== 1) return;
-    if (packet.type === 'STATE') { this.acceptState(packet, sender); return; }
+    if (packet.type === 'STATE') { this.acceptState(packet, sender, direct); return; }
     if (packet.type !== 'INPUT' || !this.isHost || packet.round !== this.game.state.round ||
         !this.roster.some((player) => player.id === sender) || sender === this.localId ||
         !Number.isSafeInteger(packet.sequence)) return;
+    if (direct && Number.isSafeInteger(packet.ack) && packet.ack > this.directAck) {
+      this.directAt = this.now();
+      this.directAck = packet.ack;
+    }
     // Charge elapsed disconnection time before a late packet can restore a player.
     this.updateConnections();
     if (packet.sequence <= (this.inputSequences.get(sender) ?? -1)) return;
@@ -135,11 +158,15 @@ export class RaceSession {
     this.inputs.set(sender, { value: normalizeInput(packet.input), at: this.now() });
   }
 
-  acceptState(packet, sender) {
+  acceptState(packet, sender, direct = false) {
     if (this.closed || this.isHost || sender !== this.hostId || packet?.hostId !== this.hostId ||
         packet.version !== 1 || !Number.isSafeInteger(packet.sequence) || packet.sequence <= this.lastSequence ||
         packet.state?.round < this.game.state.round) return;
     if (!this.game.applySnapshot(packet.state)) return;
+    if (direct && Number.isSafeInteger(packet.ack) && packet.ack > this.directAck) {
+      this.directAt = this.now();
+      this.directAck = packet.ack;
+    }
     this.lastSequence = packet.sequence;
     this.lastStateAt = this.now();
     this.receivedState = true;
@@ -170,7 +197,7 @@ export class RaceSession {
 
   broadcast(reliable = false) {
     if (this.closed || !this.isHost || this.transportLost) return;
-    const packet = { version: 1, type: 'STATE', hostId: this.hostId, sequence: ++this.sequence, state: this.game.snapshot() };
+    const packet = { version: 1, type: 'STATE', ack: this.inputSequences.get(this.otherId), hostId: this.hostId, sequence: ++this.sequence, state: this.game.snapshot() };
     if (reliable) this.sdk.sendEvent('RACE_STATE', packet);
     else this.sdk.sendPacket(packet);
   }
@@ -209,8 +236,53 @@ export class RaceSession {
     }
   }
 
+  get synchronized() {
+    return !this.waitingForHost && !this.transportLost && this.roster.length === 2 &&
+      (this.isHost ? this.inputSequences.has(this.otherId) : this.receivedState) &&
+      this.game.state.players.filter(player => player.connected).length === 2;
+  }
+
+  syncBackup(input) {
+    if (!this.otherId || !this.roomCode || !globalThis.window || !globalThis.crypto?.subtle) return;
+    const now = this.now();
+    if (!this.relay && now - this.directAt < 2000) return;
+    const relay = this.relay ??= new RaceRelay(this.roomCode, this.hostId,
+      this.isHost ? this.otherId : this.localId, this.isHost);
+    if (now - relay.lastReceived < 1500) this.transportLost = false;
+    const state = this.game.state;
+    if (!this.isHost) {
+      for (const [key, pressed] of Object.entries(input)) if (pressed) relay.pendingInput[key] = true;
+    }
+    if (relay.busy || now < relay.next) return;
+    relay.next = now + (state.phase === 'racing' ? 90 : state.phase === 'finished' ? 450 : 180);
+    const frame = this.isHost ? {
+      version:1, type:'STATE', hostId:this.hostId, sequence:++this.sequence, state:this.game.snapshot(),
+      replay:state.phase === 'finished' ? this.game.replays.get(this.otherId) : undefined,
+    } : {
+      version:1, type:'INPUT', round:state.round, sequence:++this.inputSequence,
+      input:relay.pendingInput, ready:this.pendingReady, skin:this.selectedSkin,
+    };
+    relay.pendingInput = {};
+    relay.exchange(frame, remote => {
+      if (this.closed || this.relay !== relay) return;
+      this.transportLost = false;
+      if (this.isHost) {
+        this.receive(remote, this.otherId);
+        if (remote.round !== this.game.state.round) return;
+        if (remote.ready) this.handleReady(this.otherId, remote.round, remote.skin);
+        else this.game.selectSkin(this.otherId, remote.skin);
+      } else {
+        this.acceptState(remote, this.hostId);
+        if (Array.isArray(remote.replay) && remote.replay.length <= 5400) {
+          this.storeReplay(remote.state.round, this.localId, remote.replay);
+        }
+      }
+    });
+  }
+
   frame(deltaMs, input) {
     if (this.closed) return;
+    this.syncBackup(input);
     this.updateConnections();
     const dt = Math.max(0, Math.min(deltaMs, 250));
     this.sinceReady += dt;
@@ -218,6 +290,8 @@ export class RaceSession {
     this.sincePacket += dt;
     this.sinceReliable += dt;
     const local = this.game.state.players.find((player) => player.id === this.localId);
+    const opponent = this.game.state.players.find(player => player.id !== this.localId);
+    if (opponent?.skin === this.selectedSkin) this.selectedSkin = local?.skin ?? null;
     this.sinceSkin += dt;
     if (!this.transportLost && local && !local.ready && this.game.state.phase === 'waiting' &&
         this.selectedSkin && local.skin !== this.selectedSkin && this.sinceSkin >= 500) {
@@ -236,7 +310,7 @@ export class RaceSession {
     if (!this.isHost) {
       if (this.sinceInput >= 1000 / 30) {
         this.sinceInput = 0;
-        this.sdk.sendPacket({ version: 1, type: 'INPUT', round: this.game.state.round, sequence: ++this.inputSequence, input: value });
+        this.sdk.sendPacket({ version: 1, type: 'INPUT', ack: this.lastSequence, round: this.game.state.round, sequence: ++this.inputSequence, input: value });
       }
       return;
     }
@@ -263,6 +337,7 @@ export class RaceSession {
   close() {
     if (this.closed) return;
     this.closed = true;
+    clearTimeout(this.rosterTimer);
     for (const stop of this.stop) stop();
     this.sdk.disconnect();
   }

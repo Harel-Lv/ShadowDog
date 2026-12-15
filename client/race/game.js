@@ -1,5 +1,5 @@
 import { ROUND_MS, STEP_MS, inputMask, stepCompetition } from './rules.js';
-import { validSkin } from '../skins.js';
+import { skins, validSkin } from '../skins.js';
 import { VIEWPORT } from '../runner-world.js';
 import { createWorld, captureWorld, restoreWorld, validWorld } from './world.js';
 
@@ -27,9 +27,11 @@ export class RaceGame {
     const world = createWorld(this.state.seed, slot);
     this.worlds.set(player.id, world);
     this.replays.set(player.id, []);
+    const preferred = slot === 0 ? 'player' : 'player-silver';
+    const free = id => !this.state.players.some(runner => runner.slot !== slot && runner.skin === id);
     return {
       id: player.id, name: String(player.name || 'Player').slice(0, 32), slot,
-      skin: slot === 0 ? 'player' : 'player-silver',
+      skin: free(preferred) ? preferred : skins.find(skin => free(skin.id)).id,
       connected: true, ready: false, distance: 0, lives: 5, score: 0, wins: 0,
       action: 'sit', world: captureWorld(world),
     };
@@ -72,6 +74,7 @@ export class RaceGame {
   selectSkin(id, skin) {
     const player = this.state.players.find((entry) => entry.id === id && entry.connected);
     if (this.state.phase !== 'waiting' || !player || player.ready || !validSkin(skin)) return;
+    if (this.state.players.some(other => other.id !== id && other.skin === skin)) return;
     player.skin = skin;
   }
 
@@ -200,6 +203,7 @@ function validSnapshot(state) {
       !Array.isArray(state.players) || state.players.length > 2 || !Array.isArray(state.winners) ||
       !['', 'points', 'disconnect'].includes(state.reason)) return false;
   if (state.disconnectMs !== undefined && !finite(state.disconnectMs, 0, 10000)) return false;
+  if (state.players.length === 2 && state.players[0]?.skin === state.players[1]?.skin) return false;
   const ids = new Set();
   const slots = new Set();
   for (const player of state.players) {

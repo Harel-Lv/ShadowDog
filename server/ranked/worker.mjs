@@ -43,6 +43,24 @@ export default {
       let data;
       try {data=JSON.parse(text)} catch {return json({error:'Invalid JSON'},400)}
       if (!data || typeof data !== 'object') return json({error:'Invalid request'},400);
+      if (url.pathname === '/relay') {
+        // Keep only the most recent encrypted frame in each direction.
+        const { channel, side, frame } = data;
+        if (typeof channel !== 'string' || !/^[a-f0-9]{64}$/.test(channel) ||
+            ![0, 1].includes(side) || typeof frame !== 'string' ||
+            !/^[A-Za-z0-9+/=]{20,65000}$/.test(frame)) return json({error:'Invalid frame'},400);
+        if (await limited(request,db,'relay',2400,60000)) return json({error:'Try later'},429);
+        const now = Date.now();
+        if (Math.random() < 0.025) {
+          await db.prepare('DELETE FROM relay_frames WHERE updated < ?').bind(now-30000).run();
+        }
+        const row = await db.prepare(`
+          INSERT INTO relay_frames(channel,frame,updated) VALUES (?,?,?)
+          ON CONFLICT(channel) DO UPDATE SET frame=excluded.frame, updated=excluded.updated
+          RETURNING (SELECT frame FROM relay_frames WHERE channel=? AND updated>?) AS remote
+        `).bind(channel+side,frame,now,channel+(1-side),now-4000).first();
+        return json({frame:row.remote});
+      }
       if (url.pathname === '/profiles') {
         if (await limited(request,db,'profiles',120,3600000)) return json({error:'Please try again later'},429);
         const name = String(data.name || '').trim().slice(0,32);

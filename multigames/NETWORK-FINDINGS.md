@@ -26,8 +26,8 @@ errors. SDP offer/answer exchange succeeded, but the SDK's data-channel handshak
 then timed out. Allowing loopback/mDNS test options did not resolve this limitation.
 
 The real WebRTC browser test is therefore explicitly skipped by default and can be
-run with `MULTIGAMES_REAL_WEBRTC=1` on a suitable machine. No production SDK fallback
-or substitute network transport was added to the game. The default simulated test
+run with `MULTIGAMES_REAL_WEBRTC=1` on a suitable machine. The backup test uses the real SDK for membership, blocks
+WebRTC and exercises the encrypted HTTP relay against the Worker with local SQLite. The default simulated test
 validates game/session behavior, not actual peer-to-peer connectivity.
 
 ## Still required before live release

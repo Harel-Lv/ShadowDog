@@ -305,3 +305,17 @@ test('unchanged lobby updates neither double-count nor reset grace', () => {
   assert.equal(game.state.disconnectMs, 3500);
   assert.equal(game.state.phase, 'racing');
 });
+
+test('skin reservations survive simultaneous requests and reject duplicate snapshots', () => {
+  const game = new RaceGame();
+  game.setRoster(roster);
+  game.selectSkin('a','player-tiger');
+  game.selectSkin('b','player-tiger');
+  assert.deepEqual(game.state.players.map(p=>p.skin), ['player-tiger','player-silver']);
+  game.selectSkin('a','player-cat');
+  game.selectSkin('b','player-tiger');
+  assert.deepEqual(game.state.players.map(p=>p.skin), ['player-cat','player-tiger']);
+  const invalid = game.snapshot();
+  invalid.players[0].skin = 'player-tiger';
+  assert.equal(game.applySnapshot(invalid), false);
+});

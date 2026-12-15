@@ -169,6 +169,10 @@ element('copy').addEventListener('click', async () => {
 
 function describeState() {
   const state = game.state;
+  if (state.phase === 'waiting' && session.roster.length === 2 &&
+      !session.synchronized) {
+    return session.relay ? 'Synchronizing both runners via backup…' : 'Synchronizing both runners…';
+  }
   if (session.transportLost || session.waitingForHost) return 'Connection interrupted — waiting for the host. Your progress is saved.';
   if (state.phase === 'racing' && state.players.some((player) => !player.connected)) {
     return `Race paused · Waiting for reconnection (${Math.ceil((10000 - (state.disconnectMs ?? 0)) / 1000)} s)`;
@@ -190,10 +194,11 @@ function updateInterface() {
   const state = game.state;
   const local = state.players.find((player) => player.id === session.localId);
   document.body.classList.toggle('race-active', ['racing', 'countdown'].includes(state.phase));
-  element('connection').textContent = `${session.isHost ? 'Host' : 'Peer'} · ${session.roster.length}/2 connected`;
+  document.querySelector('.touch').style.display = ['racing','countdown'].includes(state.phase) ? '' : 'none';
+  const synced = session.synchronized;
+  element('connection').textContent = `${session.isHost ? 'Host' : 'Peer'} · ${session.roster.length}/2 ${synced ? 'connected' : 'in room'}`;
   const automatic = connection && state.round === 1 && state.phase === 'waiting';
-  if (automatic && local && state.players.filter(player => player.connected).length === 2 &&
-      !session.transportLost && !session.waitingForHost) {
+  if (automatic && local && synced) {
     selectionDeadline ??= performance.now() + 5000;
     if (performance.now() >= selectionDeadline && !local.ready && !session.pendingReady) {
       dismissTutorial();
@@ -211,7 +216,8 @@ function updateInterface() {
   const canRematch = state.phase === 'finished' && session.roster.some(({ id }) => id === session.localId);
   const waiting = session.pendingReady || (local?.ready && state.phase === 'waiting');
   const locked = waiting || !local || !['waiting', 'finished'].includes(state.phase);
-  updateSkin(session.selectedSkin ?? local?.skin, locked);
+  const taken = state.players.find(player => player.id !== session.localId)?.skin;
+  updateSkin(session.selectedSkin ?? local?.skin, locked, taken);
   const ready = element('ready');
   ready.hidden = Boolean(automatic);
   ready.disabled = busy || session.transportLost || session.waitingForHost ||

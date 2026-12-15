@@ -28,7 +28,7 @@ export function skinPicker(onSelect) {
     });
     return { id, button, image: document.getElementById(id), ctx: canvas.getContext('2d') };
   });
-  let selected;
+  let selected, occupied;
   let lastTime = -Infinity;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function preview(time) {
@@ -44,10 +44,16 @@ export function skinPicker(onSelect) {
     }
   }
   requestAnimationFrame(preview);
-  return (choice, locked = false) => {
-    if (selected === choice && group.disabled === locked) return;
+  return (choice, locked = false, taken) => {
+    if (selected === choice && group.disabled === locked && taken === occupied) return;
     selected = choice;
+    occupied = taken;
     group.disabled = locked;
-    for (const { button, id } of options) button.setAttribute('aria-pressed', String(choice === id));
+    for (const { button, id } of options) {
+      button.disabled = id === taken;
+      button.title = button.disabled ? 'Opponent’s runner' : '';
+      button.style.opacity = button.disabled ? '0.42' : '';
+      button.setAttribute('aria-pressed', String(choice === id));
+    }
   };
 }

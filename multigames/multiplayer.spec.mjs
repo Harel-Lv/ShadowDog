@@ -161,8 +161,7 @@ test('multiplayer mobile lobby and touch controls fit the viewport', async ({ br
   await page.goto('/shell?room=801235&id=mobile&name=Mobile');
   const frame = game(page);
   await expect(frame.locator('#connection')).toContainText('Host');
-  await expect(frame.getByRole('button', { name: 'Jump', exact: true })).toBeVisible();
-  await frame.getByRole('button', { name: 'Jump', exact: true }).tap();
+  await expect(frame.locator('.touch')).toBeHidden();
   const gameFrame = page.frames().find((entry) => entry !== page.mainFrame());
   expect(await gameFrame.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await context.close();
@@ -175,7 +174,7 @@ test('unmodified SDK completes platform handshake and signaling roster for two p
   await expect(game(a).locator('#connection')).toContainText('Host');
   await b.goto('/shell?room=801236&platformOnly=1&id=official-b&name=Friend');
   await expect(game(a).locator('#connection')).toContainText('2/2');
-  await expect(game(b).locator('#connection')).toHaveText('Peer · 2/2 connected');
+  await expect(game(b).locator('#connection')).toContainText('Peer · 2/2');
   for (const page of [a, b]) {
     expect(await page.evaluate(() => window.initCount)).toBe(1);
     await expect(game(page).locator('#room-input')).toBeHidden();
@@ -223,4 +222,52 @@ test('both players publish server-verified scores to the same persistent leaderb
     await expect(game(a).locator('#global-scores li')).toHaveCount(2);
     await a.screenshot({path:'/tmp/shadowdog-global-scores.png',fullPage:true});
   } finally {await a.close();await b.close();db.sqlite.close()}
+});
+
+test('two real SDK sessions with blocked WebRTC auto-start via relay and reserve different skins', async ({browser}) => {
+  const { leaderboardDatabase } = await import('./fixtures/leaderboard-db.mjs');
+  const { default: api } = await import('../server/ranked/worker.mjs');
+  const DB = await leaderboardDatabase();
+  const rules = await readFile(new URL('../dist/multigames/race__rules.js', import.meta.url), 'utf8');
+  const host = await browser.newPage();
+  const peer = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  try {
+    for (const [page,id] of [[host,'host'],[peer,'peer']]) {
+      await page.addInitScript(() => {
+        window.RTCPeerConnection = undefined;
+        localStorage.setItem('shadowdog_skin','player-tiger');
+      });
+      await page.route('https://shadowdog-global-scores.nearbyknot5.chatgpt.site/**', async route => {
+        const request = route.request();
+        if (!request.url().endsWith('/relay')) return route.abort();
+        const response = await api.fetch(new Request(request.url(),{method:'POST',body:request.postData()}),{DB});
+        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+      });
+      await page.route('**/race__rules.js', route => route.fulfill({contentType:'text/javascript',body:rules.replace('ROUND_MS = 90000','ROUND_MS = 12000')}));
+      await page.goto('/shell?platformOnly=1&room=847392&id='+id);
+      await expect(game(page).locator('#connection')).toContainText(id === 'host' ? 'Host' : 'Peer');
+    }
+    await expect(game(peer).locator('#players .runner-card')).toHaveCount(2,{timeout:12000});
+    await expect(game(peer).locator('#skins [data-skin="player-tiger"]')).toBeDisabled();
+    await game(peer).getByRole('button',{name:'Shadow Cat'}).tap();
+    await expect(game(host).locator('#skins [data-skin="player-cat"]')).toBeDisabled();
+    for (const page of [host,peer]) {
+      await expect(game(page).locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:15000});
+      expect(await page.evaluate(()=>window.initCount)).toBe(1);
+    }
+    await game(peer).locator('[data-action="run"]').tap();
+    await expect.poll(()=>points(host,'peer')).toBeGreaterThan(0);
+    await expect.poll(()=>points(peer,'peer')).toBeGreaterThan(0);
+    await expect(game(peer).getByRole('button',{name:'Play again'})).toBeVisible({timeout:24000});
+    await game(host).getByRole('button',{name:'Play again'}).click();
+    await game(peer).getByRole('button',{name:'Play again'}).tap();
+    for (const page of [host,peer]) {
+      await expect(game(page).locator('#debug')).toHaveAttribute('data-round','2');
+      await expect(game(page).locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:10000});
+    }
+  } finally {
+    await host.close();
+    await peer.close();
+    DB.sqlite.close();
+  }
 });

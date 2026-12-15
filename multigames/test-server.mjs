@@ -1,4 +1,4 @@
-// Test-only platform shell/signaling. Production game transport is SDK-only.
+// Test-only platform shell/signaling. The SDK manages room membership.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';

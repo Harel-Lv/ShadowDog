@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 export async function leaderboardDatabase() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(await readFile(new URL('../../leaderboard/drizzle/0000_scores.sql',import.meta.url),'utf8'));
+  sqlite.exec(await readFile(new URL('../../leaderboard/drizzle/0001_relay.sql',import.meta.url),'utf8'));
   return {
     sqlite,
     prepare(query) {
