@@ -34,10 +34,13 @@ for (const transport of ['simulated', 'webrtc']) test(`${transport} transport: t
   await game(b).getByRole('button', { name: 'Shadow Cat' }).click();
   await expect(game(a).locator('#opponent-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
   await expect(game(b).locator('#local-view figcaption')).toHaveAttribute('data-skin', 'player-cat');
-  await game(a).locator('#ready').click();
-  await expect(game(b).locator('[data-player-id="runner-a"]')).toHaveAttribute('data-ready', 'true');
-  await game(b).locator('#ready').click();
-  await expect(game(a).locator('#debug')).toHaveAttribute('data-phase', 'racing', { timeout: 10_000 });
+  for (const frame of [game(a), game(b)]) {
+    await expect(frame.locator('#join-form')).toBeHidden();
+    await expect(frame.locator('#copy')).toBeHidden();
+    await expect(frame.locator('.solo')).toBeHidden();
+    await expect(frame.locator('#ready')).toBeHidden();
+  }
+  await expect(game(a).locator('#debug')).toHaveAttribute('data-phase', 'racing', { timeout: 15_000 });
   await expect(game(b).locator('#debug')).toHaveAttribute('data-phase', 'racing');
   const dimensions = (page) => game(page).locator('#race').evaluate((canvas) => [canvas.width, canvas.height]);
   expect(await dimensions(a)).toEqual([500, 500]);
@@ -128,8 +131,7 @@ test('points results, replay delivery and rematch remain synchronized', async ({
       await page.goto(`/shell?room=801249&id=${name}&name=${name}`);
     }
     const host=game(a),peer=game(b);
-    await host.locator('#ready').click();await peer.locator('#ready').click();
-    await expect(peer.locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:10000});
+    await expect(peer.locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:15000});
     await host.locator('#race').click();await a.keyboard.press('ArrowRight');
     await expect(host.getByRole('heading',{name:'You win!'})).toBeVisible({timeout:25000});
     await expect(peer.getByRole('heading',{name:'Harel wins!'})).toBeVisible();
@@ -169,11 +171,15 @@ test('multiplayer mobile lobby and touch controls fit the viewport', async ({ br
 test('unmodified SDK completes platform handshake and signaling roster for two players', async ({ browser }) => {
   const context = await browser.newContext();
   const a = await context.newPage(); const b = await context.newPage();
-  await a.goto('/shell?room=801236&id=official-a&name=Harel');
+  await a.goto('/shell?room=801236&platformOnly=1&id=official-a&name=Harel');
   await expect(game(a).locator('#connection')).toContainText('Host');
-  await b.goto('/shell?room=801236&id=official-b&name=Friend');
+  await b.goto('/shell?room=801236&platformOnly=1&id=official-b&name=Friend');
   await expect(game(a).locator('#connection')).toContainText('2/2');
   await expect(game(b).locator('#connection')).toHaveText('Peer · 2/2 connected');
+  for (const page of [a, b]) {
+    expect(await page.evaluate(() => window.initCount)).toBe(1);
+    await expect(game(page).locator('#room-input')).toBeHidden();
+  }
   await context.close();
 });
 
@@ -205,8 +211,7 @@ test('both players publish server-verified scores to the same persistent leaderb
       });
       await page.goto(`/shell?room=801298&id=${id}&name=${id}`);
     }
-    await game(a).locator('#ready').click();await game(b).locator('#ready').click();
-    await expect(game(a).locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:10000});
+    await expect(game(a).locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:15000});
     for (const page of [a,b]) {await game(page).locator('#race').click();await page.keyboard.press('ArrowRight')}
     for (const page of [a,b]) await expect(game(page).locator('#ranking-status')).toContainText('Verified score saved:',{timeout:50000});
     await game(a).locator('#scores-refresh').click();

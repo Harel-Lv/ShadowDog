@@ -37,16 +37,21 @@ export function createLocalScores(storage = browserStorage) {
 }
 
 export async function connectSingleplayer(audio, sdkFactory) {
-  if (!sdkFactory) {
+  const connection = globalThis.SHADOWDOG_CONFIG?.connection;
+  if (!connection && !sdkFactory) {
     // This module is copied from the exactly pinned dependency into the flat build.
     const sdkModule = await import('./multigames-sdk.js');
     sdkFactory = sdkModule.createMultiGamesSDK;
   }
-  const sdk = sdkFactory();
+  const sdk = connection?.sdk ?? sdkFactory();
+  if (connection) {
+    connection.unsubscribe();
+    audio.setPlatformMuted(connection.muted);
+  }
   // Subscribe before init so an initial platform mute message is never missed.
   const stopMute = sdk.onAudioMuteToggle((muted) => audio.setPlatformMuted(muted));
   try {
-    const session = await sdk.init({ mode: 'SINGLEPLAYER', maxPlayers: 1 });
+    const session = connection ? sdk.getContext() : await sdk.init({ mode: 'SINGLEPLAYER', maxPlayers: 1 });
     const scores = createLocalScores();
     let closed = false;
     return {

@@ -16,10 +16,12 @@ const server = createServer(async (req, res) => {
     const payload = JSON.stringify({ mode, roomCode: room, sessionId: `test-${id}`, localPlayer: { id, name, isGuest: true }, signalingUrl: 'ws://127.0.0.1:4173/signaling' }).replaceAll('<', '\\u003c');
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!doctype html><script>
+      window.initCount = 0;
       addEventListener('message', event => {
+        if (event.data?.type === 'INIT') window.initCount++;
         if (event.data?.type === 'INIT') event.source.postMessage({ type:'INIT:RESPONSE', requestId:event.data.requestId, payload:${payload} }, '*');
       });
-      </script><iframe title="ShadowDog" src="/index.html?room=${encodeURIComponent(room)}&id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}" style="border:0;width:100%;height:100vh"></iframe>`);
+      </script><iframe title="ShadowDog" sandbox="allow-scripts allow-same-origin allow-pointer-lock" src="/index.html?${url.searchParams.has('platformOnly') ? '' : 'room=' + encodeURIComponent(room) + '&'}id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}" style="border:0;width:100%;height:100vh"></iframe>`);
     return;
   }
   const path = resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));

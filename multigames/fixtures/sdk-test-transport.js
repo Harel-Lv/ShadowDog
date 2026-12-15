@@ -16,15 +16,16 @@ export function createMultiGamesSDK() {
     init(options) {
       return new Promise((resolve) => {
         const params = new URL(location.href).searchParams;
+        const roomCode = params.get('room');
         const player = { id: params.get('id'), name: params.get('name'), isGuest: true };
         socket = new WebSocket('ws://127.0.0.1:4173/test-transport');
-        socket.onopen = () => socket.send(JSON.stringify({ type: 'ATTACH', roomCode: options.roomCode, player }));
+        socket.onopen = () => socket.send(JSON.stringify({ type: 'ATTACH', roomCode, player }));
         socket.onmessage = (event) => {
           const message = JSON.parse(event.data);
           if (message.type === 'CONTEXT') {
             const previous = context;
             const players = message.players;
-            context = { mode: 'MULTIPLAYER', roomCode: options.roomCode, localPlayer: players.find((entry) => entry.id === player.id), players, isHost: message.hostId === player.id, lobby: { hostId: message.hostId, players } };
+            context = { mode: 'MULTIPLAYER', roomCode, localPlayer: players.find((entry) => entry.id === player.id), players, isHost: message.hostId === player.id, lobby: { hostId: message.hostId, players } };
             if (!previous) resolve(context);
             else {
               for (const entry of previous.players) if (!players.some((item) => item.id === entry.id)) emit('left', { playerId: entry.id });

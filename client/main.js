@@ -7,7 +7,7 @@ import { GameAudio } from "./audio.js";
 
 
 
-window.addEventListener('load', async () => {
+async function startSolo() {
         const canvas = document.getElementById('canvas1');
         const ctx = canvas.getContext('2d');
         canvas.width = VIEWPORT.width;
@@ -1138,4 +1138,7 @@ window.addEventListener('load', async () => {
             });
         }
         updateTouchControlsVisibility();
-    });
+    }
+
+if (document.readyState === 'complete') startSolo();
+else window.addEventListener('load', startSolo, { once: true });

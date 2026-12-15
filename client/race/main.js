@@ -8,12 +8,22 @@ import { RaceRenderer } from './renderer.js';
 import { RaceStandings } from './standings.js';
 
 const element = (id) => document.getElementById(id);
+const connection = window.SHADOWDOG_CONFIG?.connection;
+if (connection) {
+  element('join-form').style.display = 'none';
+  element('copy').hidden = true;
+  element('room').parentElement.hidden = true;
+  document.querySelector('.solo').hidden = true;
+  element('race-tutorial').querySelector('p:last-of-type').textContent =
+    'Choose your runner. The race starts automatically when both players are connected.';
+}
+let selectionDeadline;
 const game = new RaceGame(0x5ad0d09);
 const standings = new RaceStandings();
 const leaderboard = new GlobalLeaderboard();
 const tutorialKey = 'shadowdog_race_tutorial_v1';
 const tutorial = element('race-tutorial');
-tutorial.hidden = browserStorage.getItem(tutorialKey) === '1';
+tutorial.hidden = Boolean(connection) || browserStorage.getItem(tutorialKey) === '1';
 function dismissTutorial() {
   tutorial.hidden = true;
   browserStorage.setItem(tutorialKey, '1');
@@ -98,7 +108,7 @@ function input() {
   return Object.fromEntries(['jump', 'roll', 'dive', 'run', 'brake'].map((key) => [key, actions.has(key)]));
 }
 
-async function connect(room, { usePlatformMode = false } = {}) {
+async function connect(room) {
   if (busy) return;
   if (room && !/^\d{6}$/.test(room)) { element('status').textContent = 'Enter a six-digit room code.'; return; }
   busy = true; closed = false;
@@ -112,32 +122,28 @@ async function connect(room, { usePlatformMode = false } = {}) {
   leaderboard.reset();
   let sdk;
   try {
-    const { createMultiGamesSDK } = await import('../multigames-sdk.js');
-    sdk = createMultiGamesSDK();
+    if (connection) {
+      sdk = connection.sdk;
+      connection.unsubscribe();
+      audio.setPlatformMuted(connection.muted);
+    } else {
+      const { createMultiGamesSDK } = await import('../multigames-sdk.js');
+      sdk = createMultiGamesSDK();
+    }
     stopAudio = sdk.onAudioMuteToggle((muted) => audio.setPlatformMuted(muted));
-    const context = await sdk.init({
-      // In the platform iframe the INIT response supplies the mode chosen by the player.
-      ...(usePlatformMode ? {} : { mode: 'MULTIPLAYER' }),
+    const context = connection ? sdk.getContext() : await sdk.init({
+      mode: 'MULTIPLAYER',
       maxPlayers: 2,
       logLevel: new URL(location.href).searchParams.has('debug') ? 'LOG' : 'ERROR',
       ...(room ? { roomCode: room } : {}),
     });
     if (closed) { sdk.disconnect(); return; }
-    if (usePlatformMode && context.mode === 'SINGLEPLAYER') {
-      const solo = new URL('./solo.html', location.href);
-      solo.search = location.search;
-      solo.searchParams.delete('room');
-      stopAudio?.();
-      sdk.disconnect();
-      closed = true;
-      location.replace(solo);
-      return;
-    }
     if (context.players.length > 2 || !context.lobby) throw new Error('A two-player MultiGames room is required.');
     game.applySnapshot(new RaceGame(0x5ad0d09).snapshot());
     session = new RaceSession(sdk, game);
     session.selectSkin(browserStorage.getItem('shadowdog_skin'));
     lastLocal = null; lastPhase = null; lastRoundAudio = null;
+    if (connection) return;
     element('room').textContent = context.roomCode;
     element('copy').textContent = 'Copy room code';
     element('room-input').value = context.roomCode;
@@ -146,6 +152,7 @@ async function connect(room, { usePlatformMode = false } = {}) {
     history.replaceState(null, '', url);
   } catch (error) {
     sdk?.disconnect(); session = null;
+    if (connection) throw error;
     element('status').textContent = `Could not connect: ${error.message}. Use Join room to retry.`;
     element('connection').textContent = 'Disconnected';
   } finally { busy = false; element('join').disabled = false; }
@@ -168,6 +175,11 @@ function describeState() {
   }
   if (state.phase === 'finished') return `Round ${state.round} complete`;
   if (!state.players.some((player) => player.id === session.localId)) return 'A race is in progress. You can join the next round.';
+  if (connection && state.phase === 'waiting' && state.round === 1) {
+    if (!selectionDeadline) return 'Waiting for another runner…';
+    const seconds = Math.ceil((selectionDeadline - performance.now()) / 1000);
+    return seconds > 0 ? `Choose your runner · ${seconds}s` : 'Synchronizing runners…';
+  }
   if (state.phase === 'waiting') return session.roster.length < 2 ? 'Share this room code with a friend. Waiting for another runner…' : 'Both players: press Ready to race.';
   if (state.phase === 'countdown') return `Race starts in ${Math.ceil(state.countdownMs / 1000)}…`;
   return `Round ${state.round} · Highest score wins · 90 seconds`;
@@ -179,6 +191,17 @@ function updateInterface() {
   const local = state.players.find((player) => player.id === session.localId);
   document.body.classList.toggle('race-active', ['racing', 'countdown'].includes(state.phase));
   element('connection').textContent = `${session.isHost ? 'Host' : 'Peer'} · ${session.roster.length}/2 connected`;
+  const automatic = connection && state.round === 1 && state.phase === 'waiting';
+  if (automatic && local && state.players.filter(player => player.connected).length === 2 &&
+      !session.transportLost && !session.waitingForHost) {
+    selectionDeadline ??= performance.now() + 5000;
+    if (performance.now() >= selectionDeadline && !local.ready && !session.pendingReady) {
+      dismissTutorial();
+      session.ready();
+    }
+  } else {
+    selectionDeadline = null;
+  }
   const status = describeState();
   if (element('status').textContent !== status) element('status').textContent = status;
   const showingResult = standings.update(state, session.localId);
@@ -190,6 +213,7 @@ function updateInterface() {
   const locked = waiting || !local || !['waiting', 'finished'].includes(state.phase);
   updateSkin(session.selectedSkin ?? local?.skin, locked);
   const ready = element('ready');
+  ready.hidden = Boolean(automatic);
   ready.disabled = busy || session.transportLost || session.waitingForHost ||
     (!canRematch && (!local || state.phase !== 'waiting')) || waiting;
   const readyLabel = waiting ? 'Ready — waiting for opponent' : showingResult ? 'Play again' : 'Ready to race';
@@ -258,7 +282,8 @@ function frame(now) {
 }
 window.addEventListener('pagehide', () => { closed = true; session?.close(); stopAudio?.(); audio.stopBgm(); });
 window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
-connect(new URL(location.href).searchParams.get('room'), {
-  usePlatformMode: window.parent !== window && window.SHADOWDOG_CONFIG?.platform === 'multigames',
+connect(connection ? null : new URL(location.href).searchParams.get('room')).catch(error => {
+  element('status').textContent = error.message;
+  element('connection').textContent = 'Reload to reconnect';
 });
 requestAnimationFrame(frame);

@@ -1,3 +1,4 @@
+import { build } from 'esbuild';
 import { readdir, readFile, writeFile, mkdir, rm, copyFile, stat } from 'node:fs/promises';
 import { dirname, join, resolve, basename, extname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,30 @@ for (const [source, entry] of [['race.html', 'index.html'], ['game.html', 'solo.
 }
 await copyFile(join(sdkRoot, 'dist', 'index.js'), join(output, 'multigames-sdk.js'));
 await copyFile(join(client, 'assets/tool_image/shadowdogfront.png'), join(output, 'thumbnail.png'));
+
+// Keep the launcher and both screens together even when an older JS file is cached.
+const race = await readFile(join(output, 'index.html'), 'utf8');
+const solo = await readFile(join(output, 'solo.html'), 'utf8');
+const body = html => html.slice(html.indexOf('<body>') + 6, html.indexOf('    <script>'));
+const launcher = await build({
+  stdin: {
+    contents: await readFile(join(root, 'scripts/launch-multigames.js'), 'utf8'),
+    resolveDir: output,
+  },
+  bundle: true,
+  format: 'esm',
+  write: false,
+  external: ['./multigames-sdk.js', './race__rules.js'],
+});
+const head = race.slice(0, race.indexOf('<body>')).replace('href="./race__style.css"', 'id="race-css" href="./race__style.css"');
+const config = race.slice(race.indexOf('    <script>'), race.indexOf('    <script type="module"'));
+await writeFile(join(output, 'index.html'), `${head}<body>
+  <p role="status">Loading Shadow Dog…</p>
+  <template id="solo-screen">${body(solo)}</template>
+  <template id="race-screen">${body(race)}</template>
+  ${config}
+  <script type="module">${launcher.outputFiles[0].text}</script>
+</body></html>`);
 
 const entries = await readdir(output);
 let totalAssets = 0;

@@ -141,4 +141,6 @@ test('platform Single-Player opens solo directly from the shared entrypoint', as
   await game.locator('#confirmStart').click();
   await expect(game.locator('#canvas1')).toBeVisible();
   expect(signaling).toEqual([]);
+  expect(await page.evaluate(() => window.initCount)).toBe(1);
+  expect(page.frames()[1].url()).toContain('/index.html');
 });
