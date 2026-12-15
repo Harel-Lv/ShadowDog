@@ -51,6 +51,7 @@ export function restoreWorld(world, runner) {
   world.background.backgroundLayers.forEach((layer, index) => { layer.x = layers[index]; });
   world.enemies = enemies.map(([kind, ...values]) => {
     const enemy = new enemyTypes[kind](world);
+    enemy.kind = kind;
     write(enemy, enemyFields, values);
     if (kind === 2) [enemy.angle, enemy.angleSpeed] = values.slice(enemyFields.length);
     return enemy;

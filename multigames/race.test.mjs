@@ -319,3 +319,35 @@ test('skin reservations survive simultaneous requests and reject duplicate snaps
   invalid.players[0].skin = 'player-tiger';
   assert.equal(game.applySnapshot(invalid), false);
 });
+
+test('peer predicts between 200 ms snapshots and interpolates opponent without changing official state', async () => {
+  const { PeerMotion } = await import('../client/race/motion.js');
+  const game = racingGame();
+  const motion = new PeerMotion();
+  const first = game.snapshot();
+  motion.snapshot(first, 'b', 0);
+  const ground = motion.local.player.y;
+  for (let tick = 1; tick <= 12; tick++) {
+    motion.advance(STEP_MS, { jump: tick === 1 }, tick);
+    game.step({a:{run:true}});
+  }
+  assert.ok(motion.local.player.y < ground - 100);
+  assert.equal(game.worlds.get('b').player.y, ground);
+  const second = game.snapshot();
+  const frozen = JSON.stringify(second);
+  motion.snapshot(second,'b',0);
+  assert.ok(motion.local.player.y < ground - 100);
+  const positions = [];
+  for (let tick = 13; tick <= 24; tick++) {
+    motion.advance(STEP_MS, {}, tick);
+    positions.push(motion.remote.player.x);
+  }
+  assert.equal(new Set(positions).size,12);
+  assert.ok(positions.every((x,i) => x > (positions[i-1] ?? 0) && x <= game.worlds.get('a').player.x));
+  assert.equal(JSON.stringify(second), frozen);
+  motion.snapshot(second,'b',24);
+  assert.equal(motion.inputs.length, 0);
+  assert.equal(motion.local.player.y, ground);
+  for (let i = 0; i < 25; i++) motion.advance(STEP_MS, {}, 25);
+  assert.ok(Math.abs(motion.offsetY) < 2);
+});

@@ -231,6 +231,9 @@ test('two real SDK sessions with blocked WebRTC auto-start via relay and reserve
   const rules = await readFile(new URL('../dist/multigames/race__rules.js', import.meta.url), 'utf8');
   const host = await browser.newPage();
   const peer = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  let holdUpdates = false;
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
   try {
     for (const [page,id] of [[host,'host'],[peer,'peer']]) {
       await page.addInitScript(() => {
@@ -240,6 +243,7 @@ test('two real SDK sessions with blocked WebRTC auto-start via relay and reserve
       await page.route('https://shadowdog-global-scores.nearbyknot5.chatgpt.site/**', async route => {
         const request = route.request();
         if (!request.url().endsWith('/relay')) return route.abort();
+        if (page === peer && holdUpdates) await gate;
         const response = await api.fetch(new Request(request.url(),{method:'POST',body:request.postData()}),{DB});
         await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
       });
@@ -254,6 +258,27 @@ test('two real SDK sessions with blocked WebRTC auto-start via relay and reserve
     for (const page of [host,peer]) {
       await expect(game(page).locator('#debug')).toHaveAttribute('data-phase','racing',{timeout:15000});
       expect(await page.evaluate(()=>window.initCount)).toBe(1);
+    }
+    const canvas = game(peer).locator('#race');
+    await canvas.evaluate(element => {
+      const ctx = element.getContext('2d');
+      const draw = ctx.drawImage.bind(ctx);
+      ctx.drawImage = (image, ...args) => {
+        if (image.id === 'player-cat' && args.length === 8) element.dataset.dogY = args[5];
+        draw(image, ...args);
+      };
+    });
+    await expect(canvas).toHaveAttribute('data-dog-y', /.+/);
+    const ground = Number(await canvas.getAttribute('data-dog-y'));
+    await game(peer).locator('[data-action="jump"]').tap({trial:true});
+    holdUpdates = true;
+    try {
+      await game(peer).locator('[data-action="jump"]').tap();
+      await expect.poll(async () => Number(await canvas.getAttribute('data-dog-y')),
+        {timeout:450, intervals:[16,32,50]}).toBeLessThan(ground - 20);
+    } finally {
+      resume();
+      holdUpdates = false;
     }
     await game(peer).locator('[data-action="run"]').tap();
     await expect.poll(()=>points(host,'peer')).toBeGreaterThan(0);

@@ -1,3 +1,4 @@
+import { PeerMotion } from './motion.js';
 import { RaceRelay } from './relay.js';
 import { validSkin } from '../skins.js';
 import { FIELD } from './game.js';
@@ -74,6 +75,8 @@ export class RaceSession {
     clearTimeout(this.rosterTimer);
     this.rosterTimer = null;
     if (other?.id !== this.otherId || nextHost !== this.hostId || context.roomCode !== this.roomCode || context.localPlayer.id !== this.localId) {
+      this.motion = null;
+      this.appliedInput = undefined;
       this.relay = null;
       this.otherId = other?.id;
       this.directAt = this.now();
@@ -167,6 +170,17 @@ export class RaceSession {
       this.directAt = this.now();
       this.directAck = packet.ack;
     }
+    const state = this.game.state;
+    if (state.phase === 'racing' && state.players.length === 2 &&
+        state.players.every(player => player.connected) &&
+        state.players.some(player => player.id === this.localId)) {
+      if (this.motion?.round !== state.round || this.motion.opponent !== this.otherId || this.motion.age > 500) {
+        this.motion = new PeerMotion();
+      }
+      this.motion.snapshot(state, this.localId, packet.appliedInput ?? packet.ack ?? -1);
+    } else {
+      this.motion = null;
+    }
     this.lastSequence = packet.sequence;
     this.lastStateAt = this.now();
     this.receivedState = true;
@@ -197,7 +211,7 @@ export class RaceSession {
 
   broadcast(reliable = false) {
     if (this.closed || !this.isHost || this.transportLost) return;
-    const packet = { version: 1, type: 'STATE', ack: this.inputSequences.get(this.otherId), hostId: this.hostId, sequence: ++this.sequence, state: this.game.snapshot() };
+    const packet = { version: 1, type: 'STATE', ack: this.inputSequences.get(this.otherId), appliedInput: this.appliedInput ?? -1, hostId: this.hostId, sequence: ++this.sequence, state: this.game.snapshot() };
     if (reliable) this.sdk.sendEvent('RACE_STATE', packet);
     else this.sdk.sendPacket(packet);
   }
@@ -218,6 +232,7 @@ export class RaceSession {
       if (player.connected && !connected) {
         this.inputs.delete(player.id);
         this.inputSequences.delete(player.id);
+        if (player.id === this.otherId) this.appliedInput = undefined;
         if (present) {
           const lostAt = this.lastPeerInput.get(player.id) + 1500;
           player.connected = false;
@@ -256,7 +271,7 @@ export class RaceSession {
     if (relay.busy || now < relay.next) return;
     relay.next = now + (state.phase === 'racing' ? 90 : state.phase === 'finished' ? 450 : 180);
     const frame = this.isHost ? {
-      version:1, type:'STATE', hostId:this.hostId, sequence:++this.sequence, state:this.game.snapshot(),
+      version:1, type:'STATE', ack:this.inputSequences.get(this.otherId), appliedInput:this.appliedInput ?? -1, hostId:this.hostId, sequence:++this.sequence, state:this.game.snapshot(),
       replay:state.phase === 'finished' ? this.game.replays.get(this.otherId) : undefined,
     } : {
       version:1, type:'INPUT', round:state.round, sequence:++this.inputSequence,
@@ -282,6 +297,9 @@ export class RaceSession {
 
   frame(deltaMs, input) {
     if (this.closed) return;
+    const relayActive = this.relay && this.now() - this.relay.lastReceived < 1500;
+    if (this.isHost || (this.transportLost && !relayActive) || this.waitingForHost) this.motion = null;
+    this.motion?.advance(Math.max(0, Math.min(deltaMs, 100)), input, this.inputSequence + 1);
     this.syncBackup(input);
     this.updateConnections();
     const dt = Math.max(0, Math.min(deltaMs, 250));
@@ -319,6 +337,10 @@ export class RaceSession {
     this.accumulator += dt;
     const previousPhase = this.game.state.phase;
     while (this.accumulator >= 1000 / 60) {
+      // Relay snapshots may leave before a newly received input has been simulated.
+      if (this.game.state.phase === 'racing' && this.inputs.has(this.otherId)) {
+        this.appliedInput = this.inputSequences.get(this.otherId);
+      }
       this.game.step(inputs);
       this.accumulator -= 1000 / 60;
     }

@@ -277,10 +277,17 @@ function frame(now) {
     for (const view of views) {
       const runner = players.find(({ id }) => (id === session.localId) === view.isLocal);
       updateRunnerView(view, runner);
-      if (runner) view.renderer.draw(game.worlds.get(runner.id), runner, {
+      if (!runner) continue;
+      const options = {
         round, dt, elapsedMs: game.state.elapsedMs, racing: phase === 'racing',
         useLocalEffects: !session.isHost && !session.waitingForHost,
-      });
+      };
+      if (session.motion && view.isLocal) {
+        session.motion.drawLocal(view.renderer, runner, options);
+      } else {
+        const world = session.motion?.remote ?? game.worlds.get(runner.id);
+        view.renderer.draw(world, runner, options);
+      }
     }
     updateInterface();
   }

@@ -49,7 +49,7 @@ export class Player {
   }
 
   update(input, deltaTime) {
-    this.checkCollision();
+    if (!this.game.predicting) this.checkCollision();
     const scale = this.game.frameScale || 1;
     const canMove = this.game.hitFreezeTimer <= 0;
     const inputToUse = canMove ? input : [];
